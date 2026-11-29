@@ -1021,7 +1021,7 @@ const CustomerMenu = () => {
                                             Optional Gratuity
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-5 gap-1.5">
+                                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                                         {[0, ...(publicConfig.waiterTips?.tipPercentages || [5, 10, 15, 20])].map((pct) => (
                                             <button
                                                 key={pct}

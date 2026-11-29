@@ -507,7 +507,7 @@ const BillingDemoRequestsManagement = ({ defaultTab = 'demos' }) => {
             {activeSection === 'demos' && (
                 <>
                     {/* Quick Status KPI Cards */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-6 gap-3">
                         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 shadow-xs">
                             <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider block">Total Bookings</span>
                             <span className="text-2xl font-black text-gray-900 dark:text-white mt-1 block">{counts.total || requests.length}</span>
@@ -792,7 +792,7 @@ const BillingDemoRequestsManagement = ({ defaultTab = 'demos' }) => {
             {activeSection === 'leads' && (
                 <div className="space-y-6">
                     {/* Quick KPI Stats */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
                             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Leads</p>
                             <h3 className="text-2xl font-black text-gray-900 dark:text-white mt-1">{inquiryStats.total}</h3>
@@ -1326,7 +1326,7 @@ const BillingDemoRequestsManagement = ({ defaultTab = 'demos' }) => {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                                 {/* Left: Filtered Sidebar Navigation Preview */}
                                 <div className="md:col-span-1 bg-slate-900 p-3.5 rounded-xl border border-slate-800 space-y-3">
                                     <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider block">

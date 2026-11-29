@@ -93,8 +93,8 @@ const ChefTopbar = () => {
     const unreadCount = chefNotifications.filter(n => !n.read).length || 0;
 
     return (
-        <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-3 sm:px-4 md:px-8 sticky top-0 z-10">
-            <div className="flex items-center gap-1.5 sm:gap-2">
+        <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-3 sm:px-4 md:px-6 lg:px-8 sticky top-0 z-10 gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button 
                     onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))} 
                     className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg shrink-0 cursor-pointer"
@@ -129,7 +129,7 @@ const ChefTopbar = () => {
                     </button>
  
                     {showNotifs && (
-                        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
+                        <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
                             <div className="p-3.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <h3 className="font-extrabold text-slate-800 text-xs sm:text-sm">Kitchen Alerts</h3>

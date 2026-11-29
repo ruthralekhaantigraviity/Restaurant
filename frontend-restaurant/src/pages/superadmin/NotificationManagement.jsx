@@ -112,7 +112,7 @@ const NotificationManagement = () => {
             </div>
 
             {/* Stats bar */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
                     { label: 'Total', value: notifications.length, color: 'text-gray-900' },
                     { label: 'Unread', value: unreadCount, color: 'text-red-600' },

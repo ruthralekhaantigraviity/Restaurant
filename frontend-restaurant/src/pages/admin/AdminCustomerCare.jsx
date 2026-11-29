@@ -196,7 +196,7 @@ const AdminCustomerCare = () => {
             </div>
 
             {/* Stat Cards Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
                 <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex items-start justify-between min-w-0">
                     <div className="space-y-1">
                         <span className="text-[10px] sm:text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider block">Total Inquiries</span>

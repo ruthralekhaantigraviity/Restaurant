@@ -105,7 +105,7 @@ const Analytics = () => {
             ) : (
                 <>
                     {/* KPI Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
                         {[
                             { title: 'Total Revenue', value: formatCurrency(data.overview.totalRevenue), change: `${data.overview.revenueChange > 0 ? '+' : ''}${data.overview.revenueChange.toFixed(1)}%`, isUp: data.overview.revenueChange >= 0 },
                             { title: 'Total Orders', value: formatNumber(data.overview.totalOrders), change: `${data.overview.ordersChange > 0 ? '+' : ''}${data.overview.ordersChange.toFixed(1)}%`, isUp: data.overview.ordersChange >= 0 },

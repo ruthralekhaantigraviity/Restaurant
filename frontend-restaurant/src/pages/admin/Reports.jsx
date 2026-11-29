@@ -274,7 +274,7 @@ const Reports = () => {
             </div>
 
             {/* Report Type Selector Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 no-print">
                 {REPORT_DEFINITIONS.map(rep => {
                     const Icon = rep.icon;
                     const isSelected = selectedReport === rep.id;

@@ -525,7 +525,7 @@ const InventoryManagement = () => {
             </div>
 
             {/* Quick KPI Overview Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-xs">
                     <div className="flex items-center justify-between text-slate-400 mb-2">
                         <span className="text-xs font-bold uppercase tracking-wider">Inventory Value</span>

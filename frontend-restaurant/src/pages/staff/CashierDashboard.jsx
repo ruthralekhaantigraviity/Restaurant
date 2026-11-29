@@ -1053,7 +1053,7 @@ const CashierDashboard = () => {
                     <p className="text-gray-500 mt-1">Real-time breakdown of cash register collections and payment transactions for this shift.</p>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {[
                         { label: 'Total Shift Revenue', value: `₹${cashSummary.total.toFixed(2)}`, desc: 'All payment channels combined', color: 'text-purple-600 dark:text-purple-400' },
                         { label: 'Cash Collection', value: `₹${cashSummary.cash.toFixed(2)}`, desc: 'Physical currency in drawer', color: 'text-emerald-600 dark:text-emerald-400' },

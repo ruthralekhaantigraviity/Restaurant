@@ -348,7 +348,7 @@ const ChaiTheoryShowcase = () => {
                     </div>
 
                     {/* Grand Character Stagger Title */}
-                    <h1 ref={heroTitleRef} className="text-6xl sm:text-8xl lg:text-9xl font-black font-serif tracking-tight leading-none text-[#6B3F1D] drop-shadow-sm overflow-hidden flex justify-center flex-wrap">
+                    <h1 ref={heroTitleRef} className="text-4xl sm:text-6xl lg:text-8xl xl:text-9xl font-black font-serif tracking-tight leading-none text-[#6B3F1D] drop-shadow-sm overflow-hidden flex justify-center flex-wrap">
                         {titleText.split('').map((char, index) => (
                             <span key={index} className="char-span inline-block">
                                 {char === ' ' ? '\u00A0' : char}

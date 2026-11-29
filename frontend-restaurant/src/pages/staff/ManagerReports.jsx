@@ -66,7 +66,7 @@ const ManagerReports = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 print:block">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 print:block">
                 {/* Configuration Panel */}
                 <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4 h-fit no-print">
                     <h3 className="font-bold text-gray-900 text-lg mb-2 flex items-center gap-2">

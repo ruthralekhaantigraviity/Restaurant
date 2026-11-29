@@ -56,7 +56,7 @@ const DashboardHome = () => {
                     <div className="h-7 w-48 bg-slate-200 dark:bg-slate-800 rounded-xl"></div>
                     <div className="h-4 w-96 bg-slate-100 dark:bg-slate-800/60 rounded-lg"></div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {[1, 2, 3, 4].map(i => (
                         <div key={i} className="h-28 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 space-y-3">
                             <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded"></div>
@@ -177,7 +177,7 @@ const DashboardHome = () => {
             )}
 
             {/* KPI Stats */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-6">
                 <StatCard
                     title="Total Revenue"
                     value={<span style={{ fontFamily: 'Manrope, sans-serif' }}>₹{overview.totalRevenue.toLocaleString('en-IN')}</span>}
@@ -221,7 +221,7 @@ const DashboardHome = () => {
                         QR Dine-In Ordering Ops
                     </h3>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-2.5 sm:gap-3.5">
                         <div className="bg-gray-50 dark:bg-slate-950 border border-gray-100 dark:border-slate-800 p-3 rounded-2xl flex flex-col justify-between items-center min-h-[96px] text-center">
                             <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider h-7 flex items-center justify-center">Active Tables</p>
                             <p className="flex-1 flex items-center justify-center text-2xl font-black text-gray-900 dark:text-slate-100" style={{ fontFamily: 'Manrope, sans-serif' }}>{data.qrAnalytics.activeTables}</p>
@@ -268,7 +268,7 @@ const DashboardHome = () => {
                         Delivery Partner Ops
                     </h3>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4">
                         <div className="bg-gray-50 dark:bg-slate-950 border border-gray-100 dark:border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl text-center">
                             <p className="text-[10px] sm:text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Online Drivers</p>
                             <p className="text-xl sm:text-2xl font-black text-gray-900 dark:text-slate-100 mt-1" style={{ fontFamily: 'Manrope, sans-serif' }}>{data.deliveryAnalytics.onlinePartners}</p>

@@ -280,7 +280,7 @@ const WebsiteNavbar = () => {
                         {isFeaturesOpen && (
                             <div 
                                 onMouseLeave={() => setIsFeaturesOpen(false)}
-                                className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50 w-[580px] animate-in fade-in slide-in-from-top-2 duration-150"
+                                className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50 w-[min(580px,calc(100vw-2rem))] animate-in fade-in slide-in-from-top-2 duration-150"
                             >
                                 <div className="bg-white rounded-2xl p-5 shadow-2xl border border-slate-200/90 ring-1 ring-black/5">
                                     

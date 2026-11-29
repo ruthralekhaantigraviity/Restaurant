@@ -146,7 +146,7 @@ const SupportKnowledgeBase = () => {
                 </div>
             ) : (
                 /* Search Feed Grid */
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
                     {/* Category list panel */}
                     <div className="space-y-2">
                         <span className="text-[10px] font-black uppercase text-gray-400 dark:text-slate-500 block px-3">Help Categories</span>

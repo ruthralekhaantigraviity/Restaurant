@@ -106,7 +106,7 @@ const PaymentManagement = () => {
             </div>
 
             {/* Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 dark:bg-slate-900 dark:border-slate-800">
                     <p className="text-sm font-medium text-gray-500 mb-1 dark:text-slate-400">Total Revenue (Today)</p>
                     <div className="flex items-end gap-2">

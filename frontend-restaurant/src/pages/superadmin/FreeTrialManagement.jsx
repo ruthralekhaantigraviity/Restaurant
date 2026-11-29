@@ -186,7 +186,7 @@ const FreeTrialManagement = () => {
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Pending Approval</span>
                     <div className="flex items-baseline justify-between">

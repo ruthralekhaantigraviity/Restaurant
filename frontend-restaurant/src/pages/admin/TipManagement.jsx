@@ -129,7 +129,7 @@ const TipManagement = () => {
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm space-y-2">
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Gratuity Collected</span>
                     <div className="text-2xl font-black text-slate-900 dark:text-white">

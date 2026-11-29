@@ -2892,7 +2892,7 @@ const StaffManagement = () => {
                         </div>
 
                         {/* Preview Summary Strip */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5 py-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 py-4">
                             {/* Card 1: Employees */}
                             <div className="relative p-4 rounded-2xl bg-gradient-to-br from-white to-blue-50/40 dark:from-slate-800 dark:to-blue-950/20 border border-slate-200/80 dark:border-slate-700/70 shadow-xs hover:shadow-sm transition-all">
                                 <div className="flex items-center justify-between mb-2">

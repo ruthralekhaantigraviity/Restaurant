@@ -421,7 +421,7 @@ const SubscriptionPortal = () => {
                         </div>
 
                         {/* Modern Frosted Metric Chips */}
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-white/10">
+                        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-white/10">
                             <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 backdrop-blur-xs">
                                 <div className="flex items-center gap-2 text-slate-400 mb-1">
                                     <ShieldCheck size={14} className="text-indigo-400" />

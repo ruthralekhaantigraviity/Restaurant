@@ -751,7 +751,7 @@ const DeliveryManagement = () => {
                 {activeTab === 'analytics' && analytics && (
                     <div className="space-y-6 min-w-0 pr-1.5 flex-1">
                         {/* KPI Cards */}
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div className="grid grid-cols-2 xl:grid-cols-4 gap-6">
                             {[
                                 { title: 'Total Deliveries', value: analytics.totalDeliveries, icon: Truck, color: 'text-green-600 bg-green-50' },
                                 { title: 'Success Rate', value: analytics.deliverySuccessRate, icon: CheckCircle2, color: 'text-blue-600 bg-blue-50' },

@@ -1119,7 +1119,7 @@ const Settings = () => {
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                                     {/* Cash */}
                                     <label className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 ${restConfig.paymentMethods?.cash !== false ? 'bg-white dark:bg-slate-900 border-emerald-500 shadow-xs' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 opacity-60'}`}>
                                         <div className="flex items-center justify-between">

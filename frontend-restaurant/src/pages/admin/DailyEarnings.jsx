@@ -176,7 +176,7 @@ const DailyEarnings = () => {
             </div>
 
             {/* Daily KPI Snapshot */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-xs">
                     <div className="flex items-center justify-between text-slate-400 mb-2">
                         <span className="text-xs font-bold uppercase tracking-wider">Gross Sales</span>
@@ -315,7 +315,7 @@ const DailyEarnings = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {/* Material & Food Cost */}
                     <div className="group relative p-4 rounded-2xl bg-gradient-to-br from-white to-amber-50/30 dark:from-slate-800 dark:to-amber-950/10 border border-slate-200/80 dark:border-slate-700/70 shadow-xs hover:shadow-md transition-all">
                         <div className="flex items-center justify-between mb-3">

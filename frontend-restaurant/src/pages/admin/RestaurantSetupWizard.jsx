@@ -170,7 +170,7 @@ const RestaurantSetupWizard = ({ onComplete }) => {
 
                 {/* Stepper Bar */}
                 <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800/80">
-                    <div className="grid grid-cols-6 gap-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                         {STEPS.map((s) => {
                             const isDone = config.setupWizardCompleted || currentStep > s.id;
                             const isCurrent = currentStep === s.id;
