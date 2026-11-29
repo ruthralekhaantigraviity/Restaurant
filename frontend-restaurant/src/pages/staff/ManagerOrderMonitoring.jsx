@@ -189,7 +189,7 @@ const ManagerOrderMonitoring = () => {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                     {filteredOrders.map((order) => (
-                        <div key={order._id} className={`rounded-2xl border p-5 shadow-sm relative overflow-hidden group ${getStatusColor(order.status, order.isDelayed)}`}>
+                        <div key={order._id} className={`rounded-2xl border p-4 sm:p-5 shadow-sm relative overflow-hidden flex flex-col justify-between h-full ${getStatusColor(order.status, order.isDelayed)}`}>
                             {order.isDelayed && (
                                 <div className="absolute top-0 right-0 bg-red-500 text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-bl-xl">
                                     Delayed

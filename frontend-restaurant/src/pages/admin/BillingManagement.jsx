@@ -510,25 +510,25 @@ const BillingManagement = () => {
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end flex-wrap sm:flex-nowrap">
                     <button
                         onClick={() => setActiveTab('pos')}
-                        className="flex-1 sm:flex-none justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all flex items-center gap-2 cursor-pointer shrink-0"
                     >
                         <Plus size={16} /> New Counter Bill
                     </button>
                     <button
                         onClick={handleExportCSV}
-                        className="flex-1 sm:flex-none justify-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
+                        className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
                     >
                         <Download size={15} /> Export CSV
                     </button>
                     <button
                         onClick={fetchData}
-                        className="p-2.5 bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-300 rounded-xl transition-colors cursor-pointer border border-gray-200 dark:border-slate-700 shrink-0"
+                        className="p-2.5 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-xl transition-colors cursor-pointer border border-gray-200 dark:border-slate-700 shrink-0 flex items-center justify-center shadow-xs"
                         title="Refresh Data"
                     >
-                        <RefreshCcw size={16} className={loading ? 'animate-spin' : ''} />
+                        <RefreshCcw size={16} className={loading ? 'animate-spin text-emerald-600' : ''} />
                     </button>
                 </div>
             </div>

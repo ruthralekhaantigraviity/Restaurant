@@ -554,3 +554,34 @@ input::-ms-clear {
 .dark .bg-white\/5 { background-color: rgba(30,41,59,0.05) !important; }
 .dark .border-white { border-color: #334155 !important; }
 .dark .text-white { color: #f1f5f9 !important; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   STANDARDIZED RESTAURANT STATUS BADGE COLORS
+   Pending = Orange, Approved/Completed = Green, Cancelled/Rejected = Red
+   ═══════════════════════════════════════════════════════════════════ */
+.badge-pending, [data-status="Pending"] {
+  background-color: #FFEDD5 !important;
+  color: #C2410C !important;
+}
+.dark .badge-pending, .dark [data-status="Pending"] {
+  background-color: rgba(124, 45, 18, 0.45) !important;
+  color: #FB923C !important;
+}
+
+.badge-approved, .badge-completed, [data-status="Approved"], [data-status="Completed"], [data-status="Paid"] {
+  background-color: #DCFCE7 !important;
+  color: #15803D !important;
+}
+.dark .badge-approved, .dark .badge-completed, .dark [data-status="Approved"], .dark [data-status="Completed"], .dark [data-status="Paid"] {
+  background-color: rgba(20, 83, 45, 0.45) !important;
+  color: #4ADE80 !important;
+}
+
+.badge-rejected, .badge-cancelled, [data-status="Rejected"], [data-status="Cancelled"] {
+  background-color: #FEE2E2 !important;
+  color: #B91C1C !important;
+}
+.dark .badge-rejected, .dark .badge-cancelled, .dark [data-status="Rejected"], .dark [data-status="Cancelled"] {
+  background-color: rgba(127, 29, 29, 0.45) !important;
+  color: #F87171 !important;
+}

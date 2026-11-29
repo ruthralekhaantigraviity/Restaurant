@@ -445,7 +445,7 @@ const Checkout = () => {
                         </div>
                         <div className="flex justify-between items-center text-sm">
                             <span className="font-medium text-gray-600">Amount Paid</span>
-                            <span className="font-bold text-gray-900">₹{grandTotal.toFixed(2)}</span>
+                            <span className="font-bold text-gray-900">₹{(finalPaidAmount || grandTotal).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between items-center text-sm border-t border-gray-200/50 pt-2">
                             <span className="font-medium text-gray-600">Est. Prep Time</span>

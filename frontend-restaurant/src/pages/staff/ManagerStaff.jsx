@@ -843,7 +843,7 @@ const ManagerStaff = () => {
                                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">{absentCount}</h3>
                             </div>
                         </div>
-                        <div className="bg-gradient-to-r from-gray-900 to-gray-800 dark:from-slate-900 dark:to-slate-950 p-4 rounded-xl shadow-xs text-white border border-transparent dark:border-slate-800 flex items-center justify-between">
+                        <div className="bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/40 dark:from-indigo-950/40 dark:via-slate-900 dark:to-slate-900 p-4 rounded-xl shadow-xs border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-between text-slate-800 dark:text-slate-100">
                             <div>
                                 <p className="text-xs text-gray-400 dark:text-slate-400 font-bold uppercase">Estimated Shift Cost</p>
                                 <h3 className="text-xl font-bold mt-1">₹{laborCostToday}</h3>
@@ -877,7 +877,7 @@ const ManagerStaff = () => {
                         </div>
 
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left whitespace-nowrap">
+                            <table className="w-full min-w-[850px] text-left whitespace-nowrap">
                                 <thead className="bg-gray-50/50 dark:bg-slate-950/50 border-b border-gray-100 dark:border-slate-800">
                                     <tr>
                                         <th className="px-6 py-3.5 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Employee</th>

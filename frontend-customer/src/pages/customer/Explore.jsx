@@ -1204,7 +1204,7 @@ export default function Explore() {
                     <div
                       key={rest._id}
                       onClick={() => navigate(`/restaurant/${rest._id}`)}
-                      className="group bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.03)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-left"
+                      className="group bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.03)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-left flex flex-col h-full"
                     >
                       {/* 16:9 Cover Image or Clean Store Placeholder (Only uploaded images shown) */}
                       <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100 flex items-center justify-center">
@@ -1252,55 +1252,68 @@ export default function Explore() {
                       </div>
 
                       {/* Details */}
-                      <div className="p-3 space-y-1.5">
-                        {/* Rating & Delivery Time */}
-                        <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold">
-                          <div className="flex items-center gap-1 text-slate-800 font-bold">
-                            <Star size={12} className="fill-amber-400 text-amber-400" />
-                            <span>{rest.rating || '4.5'}</span>
+                      <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                        <div className="space-y-1.5">
+                          {/* Rating & Delivery Time */}
+                          <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold">
+                            <div className="flex items-center gap-1 text-slate-800 font-bold">
+                              <Star size={12} className="fill-amber-400 text-amber-400" />
+                              <span>{rest.rating || '4.5'}</span>
+                            </div>
+                            <span className="text-slate-300 mx-1">•</span>
+                            <div className="flex items-center gap-1 text-slate-500">
+                              <Clock size={11} className="text-slate-400" />
+                              <span className="text-[11px] font-medium">{rest.deliveryTime || '25-35 min'}</span>
+                            </div>
                           </div>
-                          <span className="text-slate-300 mx-1">•</span>
-                          <div className="flex items-center gap-1 text-slate-500">
-                            <Clock size={11} className="text-slate-400" />
-                            <span className="text-[11px] font-medium">{rest.deliveryTime || '25-35 min'}</span>
+
+                          {/* Name */}
+                          <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 group-hover:text-[#FF5A1F] transition-colors line-clamp-1" title={rest.name}>
+                            {rest.name}
+                          </h3>
+
+                          {/* Cuisines & Location pill */}
+                          <div className="flex items-center justify-between text-xs text-slate-500 font-medium gap-1">
+                            <p className="truncate text-[12px]">{rest.cuisines || 'Multi-Cuisine • Pure Veg & Non-Veg'}</p>
+                            {rest.city && (
+                              <span className="text-[10px] text-slate-600 bg-slate-100 font-semibold px-1.5 py-0.5 rounded shrink-0">
+                                {rest.city}
+                              </span>
+                            )}
                           </div>
-                        </div>
 
-                        {/* Name */}
-                        <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 group-hover:text-[#FF5A1F] transition-colors line-clamp-1">
-                          {rest.name}
-                        </h3>
-
-                        {/* Cuisines & Location pill */}
-                        <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                          <p className="line-clamp-1 text-[12px]">{rest.cuisines || 'Multi-Cuisine • Pure Veg & Non-Veg'}</p>
-                          {rest.city && (
-                            <span className="text-[10px] text-slate-600 bg-slate-100 font-semibold px-1.5 py-0.5 rounded shrink-0 ml-1">
-                              {rest.city}
+                          {/* Outlet Location & Outlets Count */}
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-1.5">
+                            <div className="flex items-center gap-1 min-w-0 text-slate-600 font-medium truncate">
+                              <MapPin size={12} className="text-[#FF5A1F] shrink-0" />
+                              <span className="truncate">{outletAddress}</span>
+                            </div>
+                            <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-[#FF5A1F] border border-orange-200/60">
+                              {outletCount > 1 ? `${outletCount} Outlets` : 'Main Outlet'}
                             </span>
-                          )}
+                          </div>
+
+                          {/* Location Delivery Radius Status */}
+                          <div className="pt-1 flex items-center justify-between text-[11px] gap-1">
+                            <div className="flex items-center gap-1 text-slate-600 font-medium truncate">
+                              <Truck size={12} className="text-[#FF5A1F] shrink-0" />
+                              <span className="truncate">Delivery: <strong className="text-slate-800">within {deliveryRadius} km</strong></span>
+                            </div>
+                            <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded">
+                              {deliveryRadius} km
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Outlet Location & Outlets Count */}
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                          <div className="flex items-center gap-1 min-w-0 pr-1 text-slate-600 font-medium truncate">
-                            <MapPin size={12} className="text-[#FF5A1F] shrink-0" />
-                            <span className="truncate">{outletAddress}</span>
-                          </div>
-                          <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-[#FF5A1F] border border-orange-200/60">
-                            {outletCount > 1 ? `${outletCount} Outlets` : 'Main Outlet'}
-                          </span>
-                        </div>
-
-                        {/* Location Delivery Radius Status */}
-                        <div className="pt-1.5 flex items-center justify-between text-[11px]">
-                          <div className="flex items-center gap-1 text-slate-600 font-medium truncate">
-                            <Truck size={12} className="text-[#FF5A1F] shrink-0" />
-                            <span>Home Delivery: <strong className="text-slate-800">Available within {deliveryRadius} km</strong></span>
-                          </div>
-                          <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded">
-                            Radius: {deliveryRadius} km
-                          </span>
+                        {/* Action Button - Fully visible, consistent, non-overlapping */}
+                        <div className="pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            className="w-full py-2 bg-gradient-to-r from-orange-500 to-[#FF5A1F] hover:from-orange-600 hover:to-[#E04812] text-white text-xs font-bold rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-all group-hover:shadow-md cursor-pointer"
+                          >
+                            <span>View Menu &amp; Order</span>
+                            <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                          </button>
                         </div>
                       </div>
                     </div>

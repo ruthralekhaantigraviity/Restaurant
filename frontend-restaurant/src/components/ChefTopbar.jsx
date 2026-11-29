@@ -1,4 +1,4 @@
-import { Bell, User, Clock, LogOut, Menu, ArrowLeft, Trash2, Eye, X } from 'lucide-react';
+import { Bell, User, Clock, LogOut, Menu, ArrowLeft, Trash2, Eye, X, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useState, useEffect, useRef } from 'react';
 
@@ -9,6 +9,37 @@ const ChefTopbar = () => {
     const [showNotifs, setShowNotifs] = useState(false);
     const [notifications, setNotifications] = useState([]);
     const [selectedOrderNote, setSelectedOrderNote] = useState(null);
+    const [isDark, setIsDark] = useState(() => {
+        try {
+            return document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
+        } catch (_) {
+            return false;
+        }
+    });
+
+    useEffect(() => {
+        const handleThemeToggle = () => {
+            setIsDark(document.documentElement.classList.contains('dark'));
+        };
+        window.addEventListener('toggle-theme', handleThemeToggle);
+        return () => window.removeEventListener('toggle-theme', handleThemeToggle);
+    }, []);
+
+    const handleToggleTheme = () => {
+        const nextTheme = !isDark;
+        setIsDark(nextTheme);
+        try {
+            localStorage.setItem('theme', nextTheme ? 'dark' : 'light');
+        } catch (_) {}
+        if (nextTheme) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+        } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+        }
+        window.dispatchEvent(new CustomEvent('toggle-theme'));
+    };
     
     const notifRef = useRef(null);
     const profileRef = useRef(null);
@@ -119,6 +150,16 @@ const ChefTopbar = () => {
             </div>
             
             <div className="flex items-center gap-2 sm:gap-4 md:gap-6">
+                                {/* Light / Dark Mode Toggle */}
+                <button
+                    type="button"
+                    onClick={handleToggleTheme}
+                    title={isDark ? "Switch to Light Theme" : "Switch to Dark Theme"}
+                    className="p-2 text-slate-500 hover:text-amber-500 dark:hover:text-amber-400 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                    aria-label="Toggle Theme"
+                >
+                    {isDark ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} className="text-slate-600" />}
+                </button>
                 <div className="relative" ref={notifRef}>
                     <button 
                         onClick={() => { setShowNotifs(!showNotifs); setShowProfile(false); }}

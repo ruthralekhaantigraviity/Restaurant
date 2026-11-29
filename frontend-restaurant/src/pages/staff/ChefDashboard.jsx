@@ -515,7 +515,7 @@ const ChefDashboard = () => {
             )}
 
             {/* 2. Top KDS Kitchen Command Header */}
-            <div className="${order.status === 'Pending' || order.status === 'Accepted' ? 'bg-amber-100 dark:bg-amber-900' : order.status === 'Preparing' ? 'bg-blue-100 dark:bg-blue-900' : ['Ready','Ready for Pickup'].includes(order.status) ? 'bg-emerald-100 dark:bg-emerald-900' : 'bg-gray-100 dark:bg-gray-800'} backdrop-blur-md p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 sm:space-y-6">
+            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 sm:space-y-6">
 
                 {/* Header Title & Station Selector */}
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-6 pb-3.5 sm:pb-6 border-b border-slate-200 dark:border-slate-800">
