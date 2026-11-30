@@ -671,7 +671,7 @@ const CustomerMenu = () => {
 
             {/* STICKY BOTTOM ORDER COUNT BAR */}
             {cart.length > 0 && !showCartModal && (
-                <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/98 dark:bg-[#0f172a]/98 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-10px_35px_rgba(0,0,0,0.25)] px-4 pt-3 pb-8 sm:pb-3 sm:px-6 transition-all duration-300 animate-in slide-in-from-bottom-4">
+                <div className="qr-sticky-bottom-bar fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#0f172a] backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-10px_35px_rgba(0,0,0,0.25)] px-4 pt-3 pb-8 sm:pb-3 sm:px-6 transition-all duration-300 animate-in slide-in-from-bottom-4">
                     <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
                         {/* Interactive Cart Button (tapping cart icon or total opens order summary) */}
                         <button

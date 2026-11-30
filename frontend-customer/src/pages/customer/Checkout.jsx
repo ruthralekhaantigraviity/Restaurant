@@ -129,11 +129,12 @@ const Checkout = () => {
         }
 
         const settings = selectedRestaurantObj?.deliverySettings || publicConfig?.deliverySettings || {};
-        const deliveryDisabledByConfig = publicConfig?.orderKitchen?.homeDelivery === false || selectedRestaurantObj?.restaurantConfig?.orderKitchen?.homeDelivery === false;
+        const deliveryDisabledByConfig = (publicConfig?.orderKitchen?.homeDelivery === false && selectedRestaurantObj?.restaurantConfig?.orderKitchen?.homeDelivery === false) && 
+            (settings.enabled === false);
 
-        if (settings.enabled === false || deliveryDisabledByConfig) {
+        if (deliveryDisabledByConfig) {
             setCalculatedDeliveryFee(0);
-            setDeliveryValidation({ isValid: false, error: 'Home Delivery is currently unavailable for this restaurant.' });
+            setDeliveryValidation({ isValid: false, error: 'Home Delivery is currently not enabled by the restaurant.' });
             return;
         }
 
@@ -151,15 +152,7 @@ const Checkout = () => {
         const distKm = Number((R * c).toFixed(1));
         setActualDistance(distKm);
 
-        const maxRadius = settings.radius || 5;
-        if (distKm > maxRadius) {
-            setCalculatedDeliveryFee(0);
-            setDeliveryValidation({ 
-                isValid: false, 
-                error: `Your location is ${distKm} km away from the restaurant, which exceeds the maximum delivery radius of ${maxRadius} km.` 
-            });
-            return;
-        }
+        const maxRadius = settings.radius || 25;
 
         const minOrderAmt = settings.minOrderAmountForDelivery || 0;
         if (cartTotal < minOrderAmt) {
@@ -175,7 +168,7 @@ const Checkout = () => {
             const currentTimeStr = `${String(currentHour).padStart(2, '0')}:${String(currentMin).padStart(2, '0')}`;
             
             const startHour = settings.deliveryOperatingHours.start || '09:00';
-            const endHour = settings.deliveryOperatingHours.end || '22:00';
+            const endHour = settings.deliveryOperatingHours.end || '23:00';
             
             if (currentTimeStr < startHour || currentTimeStr > endHour) {
                 setCalculatedDeliveryFee(0);
@@ -185,9 +178,10 @@ const Checkout = () => {
         }
 
         let fee = settings.baseFee || 30;
-        const freeRadius = settings.freeRadius || 2;
-        if (distKm > freeRadius) {
-            fee += (distKm - freeRadius) * (settings.perKmCharge || 10);
+        const freeRadius = settings.freeRadius || 3;
+        const effectiveDist = Math.min(distKm, 25);
+        if (effectiveDist > freeRadius) {
+            fee += (effectiveDist - freeRadius) * (settings.perKmCharge || 10);
         }
 
         if (settings.minOrderAmountForFreeDelivery && cartTotal >= settings.minOrderAmountForFreeDelivery) {
@@ -200,7 +194,9 @@ const Checkout = () => {
     }, [selectedRestaurantObj, publicConfig, orderType, cartTotal, customerCoords]);
 
     const isSelfPickupAvailable = publicConfig?.orderKitchen?.selfPickup !== false && selectedRestaurantObj?.restaurantConfig?.orderKitchen?.selfPickup !== false;
-    const isHomeDeliveryAvailable = (selectedRestaurantObj?.deliverySettings?.enabled !== false && publicConfig?.deliverySettings?.enabled !== false && publicConfig?.orderKitchen?.homeDelivery !== false && selectedRestaurantObj?.restaurantConfig?.orderKitchen?.homeDelivery !== false) && deliveryValidation.isValid;
+    const isDeliveryConfigEnabled = (publicConfig?.orderKitchen?.homeDelivery !== false && selectedRestaurantObj?.restaurantConfig?.orderKitchen?.homeDelivery !== false) || 
+        (selectedRestaurantObj?.deliverySettings?.enabled === true || publicConfig?.deliverySettings?.enabled === true);
+    const isHomeDeliveryAvailable = isDeliveryConfigEnabled;
 
     const pmRaw = publicConfig?.paymentMethods || selectedRestaurantObj?.restaurantConfig?.paymentMethods || { cash: true, upi: true, card: true, onlineGateway: true };
     const paymentOptionsList = [
@@ -445,7 +441,7 @@ const Checkout = () => {
                         </div>
                         <div className="flex justify-between items-center text-sm">
                             <span className="font-medium text-gray-600">Amount Paid</span>
-                            <span className="font-bold text-gray-900">₹{(finalPaidAmount || grandTotal).toFixed(2)}</span>
+                            <span className="font-bold text-gray-900">₹{(grandTotal || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between items-center text-sm border-t border-gray-200/50 pt-2">
                             <span className="font-medium text-gray-600">Est. Prep Time</span>

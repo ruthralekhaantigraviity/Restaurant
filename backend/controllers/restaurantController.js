@@ -906,7 +906,9 @@ export const getRestaurantPublicConfig = async (req, res) => {
                 kotPrintEnabled: config.orderKitchen?.kotPrintEnabled ?? true,
                 selfPickup: config.orderKitchen?.selfPickup ?? true,
                 homeDelivery: config.orderKitchen?.homeDelivery ?? true
-            }
+            },
+            reservationPolicy: config.reservationPolicy || "If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.",
+            reservationFee: config.reservationFee !== undefined ? Number(config.reservationFee) : 99
         });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -969,7 +971,7 @@ export const updateRestaurantConfig = async (req, res) => {
             return res.status(404).json({ message: 'Restaurant not found' });
         }
 
-        const { orderKitchen, waiterTips, qrOrdering, paymentMethods, setupWizardCompleted, setupStep, kitchenMode } = req.body;
+        const { orderKitchen, waiterTips, qrOrdering, paymentMethods, setupWizardCompleted, setupStep, kitchenMode, reservationPolicy, reservationFee } = req.body;
 
         // 1. Validation: Prevent saving with zero payment methods
         const currentPm = restaurant.restaurantConfig?.paymentMethods || { cash: true, upi: true, card: true, onlineGateway: true };
@@ -1083,6 +1085,12 @@ export const updateRestaurantConfig = async (req, res) => {
         }
         if (setupStep !== undefined) {
             restaurant.restaurantConfig.setupStep = Number(setupStep);
+        }
+        if (reservationPolicy !== undefined) {
+            restaurant.restaurantConfig.reservationPolicy = reservationPolicy;
+        }
+        if (reservationFee !== undefined) {
+            restaurant.restaurantConfig.reservationFee = Number(reservationFee);
         }
 
         restaurant.markModified('restaurantConfig');

@@ -1,10 +1,14 @@
 import mongoose from 'mongoose';
 
 const reservationSchema = new mongoose.Schema({
+    restaurant: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Restaurant',
+    },
     branch: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Branch',
-        required: true,
+        required: false,
     },
     customer: {
         type: mongoose.Schema.Types.ObjectId,
@@ -18,23 +22,29 @@ const reservationSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
+    guestEmail: {
+        type: String,
+    },
     date: {
         type: Date,
         required: true,
     },
     timeSlot: {
-        type: String, // e.g., '19:00 - 21:00'
+        type: String, // e.g., '12:00 PM - 1:00 PM'
         required: true,
     },
     checkInTime: {
-        type: String, // e.g., '12:00'
+        type: String, // e.g., '12:00 PM'
     },
     checkOutTime: {
-        type: String, // e.g., '14:00'
+        type: String, // e.g., '1:00 PM'
     },
     guestCount: {
         type: Number,
         required: true,
+    },
+    seatingSetup: {
+        type: String,
     },
     table: {
         type: mongoose.Schema.Types.ObjectId,
@@ -43,7 +53,24 @@ const reservationSchema = new mongoose.Schema({
     status: {
         type: String,
         enum: ['Pending', 'Confirmed', 'Cancelled', 'Completed'],
-        default: 'Pending',
+        default: 'Confirmed',
+    },
+    policyAccepted: {
+        type: Boolean,
+        default: true,
+    },
+    paymentStatus: {
+        type: String,
+        enum: ['Pending', 'Paid', 'Refunded'],
+        default: 'Paid',
+    },
+    paymentMethod: {
+        type: String,
+        default: 'UPI',
+    },
+    paymentAmount: {
+        type: Number,
+        default: 99,
     },
     specialRequests: {
         type: String,

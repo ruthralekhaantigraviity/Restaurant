@@ -117,7 +117,7 @@ api.interceptors.request.use(
             try {
                 const custUser = JSON.parse(localStorage.getItem('restosys_customer_user'));
                 if (custUser?.token) token = custUser.token;
-            } catch (e) {}
+            } catch (e) { }
         }
 
         if (token) {

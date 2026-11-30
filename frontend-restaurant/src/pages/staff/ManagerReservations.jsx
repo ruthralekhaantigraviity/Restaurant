@@ -23,7 +23,8 @@ const ManagerReservations = () => {
                 }
                 const resBranchId = r.branch?._id || r.branch;
                 const managerBranchId = user.branchId?._id || user.branchId;
-                return resBranchId && managerBranchId && resBranchId.toString() === managerBranchId.toString();
+                if (!resBranchId) return true; // Show customer reservations created at restaurant level
+                return resBranchId.toString() === managerBranchId.toString();
             });
             setReservations(filtered);
         } catch (err) {
@@ -174,9 +175,21 @@ const ManagerReservations = () => {
                                 approvedRequests.map((res, i) => (
                                     <div key={res._id || i} className="p-4 hover:bg-gray-50/80 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-4">
                                         <div className="min-w-0">
-                                            <h4 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base truncate">{res.guestName}</h4>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <h4 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base truncate">{res.guestName}</h4>
+                                                {res.seatingSetup && (
+                                                    <span className="text-[10px] bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 px-2 py-0.5 rounded-md font-bold border border-purple-200 dark:border-purple-800/60">
+                                                        {res.seatingSetup}
+                                                    </span>
+                                                )}
+                                                {res.paymentStatus === 'Paid' && (
+                                                    <span className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-md font-black border border-emerald-200 dark:border-emerald-800/60">
+                                                        ₹{res.paymentAmount || 99} Paid
+                                                    </span>
+                                                )}
+                                            </div>
                                             <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400 mt-1">
-                                                <Users size={13} className="shrink-0" /> {res.guestCount} Guests
+                                                <Users size={13} className="shrink-0" /> {res.guestCount} Guests • {res.guestPhone}
                                             </span>
                                         </div>
                                         <div className="flex flex-col items-end gap-1 shrink-0">

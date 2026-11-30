@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, Calendar as CalendarIcon, CalendarCheck, Users, Plus, Check, X } from 'lucide-react';
+import { Search, Calendar as CalendarIcon, CalendarCheck, Users, Plus, Check, X, ShieldAlert, CreditCard, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { filterIndianMobile } from '../../utils/phoneValidator';
@@ -31,6 +31,10 @@ const ReservationManagement = () => {
     const [tables, setTables] = useState([]);
     const [loading, setLoading] = useState(() => !sessionStorage.getItem('restosys_reservations'));
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
+    const [policyText, setPolicyText] = useState("If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.");
+    const [feeAmount, setFeeAmount] = useState(99);
+    const [savingPolicy, setSavingPolicy] = useState(false);
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -145,11 +149,41 @@ const ReservationManagement = () => {
             if (bList.length > 0 && !formData.branch) {
                 setFormData(prev => ({ ...prev, branch: bList[0]._id }));
             }
+
+            // Also load live policy & fee settings
+            try {
+                const cfgRes = await api.get('/restaurants/mine/config');
+                if (cfgRes.data?.restaurantConfig) {
+                    if (cfgRes.data.restaurantConfig.reservationPolicy) {
+                        setPolicyText(cfgRes.data.restaurantConfig.reservationPolicy);
+                    }
+                    if (cfgRes.data.restaurantConfig.reservationFee !== undefined) {
+                        setFeeAmount(Number(cfgRes.data.restaurantConfig.reservationFee));
+                    }
+                }
+            } catch (_) {}
         } catch (error) {
             console.error('Failed to fetch data', error);
         } finally {
             clearTimeout(capTimer);
             setLoading(false);
+        }
+    };
+
+    const handleSavePolicy = async (e) => {
+        e.preventDefault();
+        setSavingPolicy(true);
+        try {
+            await api.put('/restaurants/mine/config', {
+                reservationPolicy: policyText,
+                reservationFee: Number(feeAmount)
+            });
+            toast.success('Reservation policy & deposit fee updated successfully!');
+            setIsPolicyModalOpen(false);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update reservation policy');
+        } finally {
+            setSavingPolicy(false);
         }
     };
 
@@ -203,9 +237,10 @@ const ReservationManagement = () => {
 
     // Filter reservations by selected date and search query
     const filteredReservations = reservations.filter(r => {
-        const matchesDate = r.date.startsWith(date);
-        const matchesSearch = r.guestName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                              r.guestPhone.includes(searchQuery);
+        const rDateStr = r.date ? (typeof r.date === 'string' ? r.date.split('T')[0] : new Date(r.date).toISOString().split('T')[0]) : '';
+        const matchesDate = !date || rDateStr === date;
+        const matchesSearch = (r.guestName || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                              (r.guestPhone || '').includes(searchQuery);
         return matchesDate && matchesSearch;
     });
 
@@ -225,25 +260,35 @@ const ReservationManagement = () => {
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>Reservations</h2>
-                    <p className="text-gray-500 text-sm mt-1 dark:text-slate-400">Manage table bookings and capacity planning.</p>
+                    <p className="text-gray-500 text-sm mt-1 dark:text-slate-400">Manage table bookings, arrival policy, and capacity planning.</p>
                 </div>
-                <button 
-                    onClick={() => {
-                        const curTimes = getDynamicTimings(date);
-                        setFormData(prev => ({
-                            ...prev,
-                            date: date,
-                            checkInTime: curTimes.checkIn,
-                            checkOutTime: curTimes.checkOut,
-                            timeSlot: `${curTimes.checkIn} - ${curTimes.checkOut}`
-                        }));
-                        setIsModalOpen(true);
-                    }}
-                    className="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-2 text-sm shadow-md shadow-green-900/10 cursor-pointer" 
-                    style={{ fontFamily: 'Outfit, sans-serif' }}
-                >
-                    <Plus size={18} /> New Booking
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        type="button"
+                        onClick={() => setIsPolicyModalOpen(true)}
+                        className="bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 px-4 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-2 text-sm cursor-pointer shadow-xs"
+                    >
+                        <ShieldAlert size={17} className="text-amber-600 dark:text-amber-400" />
+                        <span>Policy & Fee Settings</span>
+                    </button>
+                    <button 
+                        onClick={() => {
+                            const curTimes = getDynamicTimings(date);
+                            setFormData(prev => ({
+                                ...prev,
+                                date: date,
+                                checkInTime: curTimes.checkIn,
+                                checkOutTime: curTimes.checkOut,
+                                timeSlot: `${curTimes.checkIn} - ${curTimes.checkOut}`
+                            }));
+                            setIsModalOpen(true);
+                        }}
+                        className="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-2 text-sm shadow-md shadow-green-900/10 cursor-pointer" 
+                        style={{ fontFamily: 'Outfit, sans-serif' }}
+                    >
+                        <Plus size={18} /> New Booking
+                    </button>
+                </div>
             </div>
 
             {/* Controls - Search First on Left, Date Calendar on Right Corner */}
@@ -287,27 +332,42 @@ const ReservationManagement = () => {
                             </div>
                         </div>
                         
-                        <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
+                        <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-slate-800">
                             {filteredReservations.length === 0 ? (
                                 <div className="p-8 text-center text-gray-500 dark:text-slate-400">No reservations for this date.</div>
                             ) : (
                                 filteredReservations.map((res) => (
-                                    <div key={res._id} className="p-4 hover:bg-green-50/30 transition-colors flex items-center gap-4 group">
-                                        <div className="text-center min-w-[80px] shrink-0 border-r border-gray-100 pr-3 dark:border-slate-800">
-                                            <p className="font-bold text-gray-900 text-base leading-tight dark:text-white">
-                                                {res.checkInTime || (res.timeSlot?.includes(' - ') ? res.timeSlot.split(' - ')[0] : res.timeSlot)}
+                                    <div key={res._id} className="p-4 hover:bg-green-50/30 dark:hover:bg-slate-800/50 transition-colors flex items-center gap-4 group">
+                                        <div className="text-center min-w-[95px] shrink-0 border-r border-gray-100 pr-3 dark:border-slate-800">
+                                            <p className="font-bold text-gray-900 text-xs sm:text-sm leading-tight dark:text-white">
+                                                {res.timeSlot || res.checkInTime || 'Hourly Slot'}
                                             </p>
-                                            <p className="text-[11px] font-semibold text-gray-400 mt-0.5">
-                                                Out: {res.checkOutTime || (res.timeSlot?.includes(' - ') ? res.timeSlot.split(' - ')[1] : 'Flexible')}
-                                            </p>
+                                            {res.checkOutTime && (
+                                                <p className="text-[11px] font-semibold text-gray-400 mt-0.5">
+                                                    Out: {res.checkOutTime}
+                                                </p>
+                                            )}
                                         </div>
                                         
                                         <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                             <div>
-                                                <h4 className="font-bold text-gray-800 text-base dark:text-slate-100">{res.guestName}</h4>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <h4 className="font-bold text-gray-800 text-base dark:text-slate-100">{res.guestName}</h4>
+                                                    {res.seatingSetup && (
+                                                        <span className="text-[10px] bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 px-2 py-0.5 rounded-md font-bold border border-purple-200 dark:border-purple-800/60">
+                                                            {res.seatingSetup}
+                                                        </span>
+                                                    )}
+                                                    {res.paymentStatus === 'Paid' && (
+                                                        <span className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-md font-black border border-emerald-200 dark:border-emerald-800/60">
+                                                            ₹{res.paymentAmount || 99} Paid ({res.paymentMethod || 'UPI'})
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="flex items-center gap-4 mt-1 text-sm text-gray-500 font-medium dark:text-slate-400">
                                                     <span className="flex items-center gap-1"><Users size={14} className="text-gray-400" /> {res.guestCount} guests</span>
                                                     <span className="flex items-center gap-1">{res.guestPhone}</span>
+                                                    {res.guestEmail && <span className="hidden sm:inline text-xs text-gray-400">({res.guestEmail})</span>}
                                                 </div>
                                             </div>
                                             
@@ -500,6 +560,86 @@ const ReservationManagement = () => {
                                     className="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm shadow-green-600/20 transition-colors text-sm"
                                 >
                                     Confirm Booking
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+            {/* Policy & Advance Deposit Settings Modal */}
+            {isPolicyModalOpen && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-5 animate-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-amber-500 text-white rounded-xl shadow-xs">
+                                    <ShieldAlert size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-gray-900 dark:text-white text-base">Reservation Arrival Policy & Fee</h3>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">Configures customer table booking rules & advance fee.</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={() => setIsPolicyModalOpen(false)}
+                                className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSavePolicy} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5">
+                                    Arrival & Late Timing Policy Disclaimer *
+                                </label>
+                                <textarea
+                                    rows="4"
+                                    required
+                                    value={policyText}
+                                    onChange={(e) => setPolicyText(e.target.value)}
+                                    placeholder="Enter arrival policy disclaimer text..."
+                                    className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors leading-relaxed"
+                                />
+                                <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">
+                                    This text is shown in the customer booking checkbox box. Explains that late arrivals forfeit dining offers for extra timing.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+                                    <span>Advance Table Booking Fee (₹) *</span>
+                                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Adjusted on guest bill</span>
+                                </label>
+                                <div className="relative">
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="5000"
+                                        required
+                                        value={feeAmount}
+                                        onChange={(e) => setFeeAmount(e.target.value)}
+                                        className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="pt-3 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsPolicyModalOpen(false)}
+                                    className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors text-sm dark:bg-slate-800 dark:text-slate-200"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={savingPolicy}
+                                    className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md shadow-amber-600/20 transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                                >
+                                    <Save size={16} />
+                                    <span>{savingPolicy ? 'Saving Changes...' : 'Save Policy & Fee'}</span>
                                 </button>
                             </div>
                         </form>

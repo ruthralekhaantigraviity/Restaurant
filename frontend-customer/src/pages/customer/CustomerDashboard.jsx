@@ -760,7 +760,7 @@ return (
         {/* Dashboard Navigation Bar - All Tabs Directly Visible & Stationary (No Overlapping, No Sliding, No Jitter) */}
         <div className="shrink-0 mb-3 z-30 isolate">
             <div className="bg-white dark:bg-[#0f172a] rounded-2xl p-1.5 sm:p-2 border border-slate-200/90 dark:border-slate-800 shadow-xs transition-colors duration-150">
-                <div ref={tabBarScrollRef} className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 scroll-smooth">
+                <div ref={tabBarScrollRef} className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 pl-0.5 pr-8 sm:pr-2 scroll-smooth touch-pan-x">
                     {CUSTOMER_DASHBOARD_TABS.map(tab => {
                         const isTabActive = activeTab === tab.id;
                         const TabIcon = tab.icon;
@@ -1945,7 +1945,7 @@ return (
 
                                                                                     <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
                                                                                         {/* Loyalty Tier Card */}
-                                                                                        <div className="bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-amber-100/30 dark:from-[#151f38] dark:via-[#0c1322] dark:to-[#17213b] rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-slate-900 dark:text-white shadow-xs dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)] relative overflow-hidden border border-amber-200/90 dark:border-amber-500/30 transition-colors">
+                                                                                        <div className="loyalty-tier-card bg-gradient-to-br from-amber-50/90 via-orange-50/40 to-amber-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-slate-900 dark:text-white shadow-xs dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)] relative overflow-hidden border border-amber-200/90 dark:border-amber-500/30 transition-colors">
                                                                                             <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400/10 dark:bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
                                                                                             <div className="flex items-center justify-between relative z-10">
                                                                                                 <div className="flex items-center gap-2.5">
@@ -2315,7 +2315,7 @@ return (
                                                                                         ) : (
                                                                                             <div className="space-y-2.5">
                                                                                                 {myReviews.map((rev) => (
-                                                                                                    <div key={rev._id} className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 dark:bg-[#0a0f1d] border border-slate-100 dark:border-slate-800 flex items-start sm:items-center justify-between gap-3 transition-colors">
+                                                                                                    <div key={rev._id} className="submitted-review-item p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start sm:items-center justify-between gap-3 transition-colors">
                                                                                                         <div className="space-y-1 flex-1 min-w-0">
                                                                                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                                                                                 <div className="flex items-center gap-0.5 text-amber-400">
