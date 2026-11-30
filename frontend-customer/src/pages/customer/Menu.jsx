@@ -231,37 +231,37 @@ const Menu = () => {
     }, [searchQuery, activeCategory, restaurantFilter, menuItems]);
 
     return (
-        <div className="bg-white min-h-screen pb-20 font-sans selection:bg-[#FF5A1F] selection:text-white">
+        <div className="bg-white dark:bg-[#070b14] text-slate-800 dark:text-slate-100 min-h-screen pb-20 font-sans selection:bg-[#FF5A1F] selection:text-white transition-colors duration-200">
             {/* 1. Warm Hero Banner Matching Landing Page */}
-            <div className="relative w-full overflow-hidden bg-gradient-to-r from-white via-[#FCF9F5] to-[#F8F5EE] border-b border-slate-100 pt-3 pb-6 sm:py-14">
+            <div className="relative w-full overflow-hidden bg-gradient-to-r from-white via-[#FCF9F5] to-[#F8F5EE] dark:from-[#0b1120] dark:via-[#0e172a] dark:to-[#0b1120] border-b border-slate-100 dark:border-slate-800 pt-3 pb-6 sm:py-14 transition-colors duration-200">
                 {/* Soft Organic Background Glow */}
-                <div className="absolute top-0 left-0 w-72 h-72 bg-gradient-to-br from-emerald-100/40 via-orange-100/20 to-transparent rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute top-0 left-0 w-72 h-72 bg-gradient-to-br from-emerald-100/40 via-orange-100/20 to-transparent dark:from-emerald-950/20 dark:via-orange-950/10 rounded-full blur-3xl pointer-events-none" />
 
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                     <div className="max-w-2xl text-left space-y-3">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-[#FF5A1F] text-xs font-bold shadow-xs">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/60 text-[#FF5A1F] text-xs font-bold shadow-xs">
                             <span className="w-2 h-2 rounded-full bg-[#FF5A1F] animate-pulse" />
                             <span>Fresh Daily Menu</span>
                         </div>
-                        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+                        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                             Explore Delicious Food,<br />
                             <span className="text-[#FF5A1F]">Crafted with Passion.</span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed">
+                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
                             Order mouthwatering biryanis, hand-stretched pizzas, sizzling burgers, and fresh desserts prepared by top chefs and delivered hot.
                         </p>
                     </div>
 
                     {/* Integrated Search Bar inside Hero */}
                     <div className="mt-6 max-w-xl">
-                        <div className="relative flex items-center bg-white rounded-full border border-slate-200/90 shadow-sm focus-within:border-[#FF5A1F] focus-within:ring-2 focus-within:ring-orange-100 transition-all p-1">
-                            <Search className="text-slate-400 ml-3.5 shrink-0" size={18} />
+                        <div className="relative flex items-center bg-white dark:bg-[#0f172a] rounded-full border border-slate-200/90 dark:border-slate-700 shadow-sm focus-within:border-[#FF5A1F] focus-within:ring-2 focus-within:ring-orange-100 dark:focus-within:ring-orange-950/40 transition-all p-1">
+                            <Search className="text-slate-400 dark:text-slate-500 ml-3.5 shrink-0" size={18} />
                             <input
                                 type="text"
                                 placeholder="Search dishes, ingredients, or cuisines..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full px-3 py-2 text-xs sm:text-sm font-medium bg-transparent outline-none text-slate-800 placeholder-slate-400"
+                                className="w-full px-3 py-2 text-xs sm:text-sm font-medium bg-transparent outline-none text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
                             />
                             {searchQuery && (
                                 <button

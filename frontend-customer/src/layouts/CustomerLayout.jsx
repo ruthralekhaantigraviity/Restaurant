@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-    ArrowLeft, User, UtensilsCrossed, Heart, CalendarDays, 
-    ShoppingBag, MapPin, ChevronDown, Clock, ChevronRight, 
-    Navigation, Menu, Bell 
+import {
+    ArrowLeft, User, UtensilsCrossed, Heart, CalendarDays,
+    ShoppingBag, MapPin, ChevronDown, Clock, ChevronRight,
+    Navigation, Menu, Bell
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCart } from '../context/CartContext';
@@ -103,12 +103,12 @@ const CustomerLayout = () => {
     }, [restaurants.length, api]);
 
     return (
-        <div className="min-h-screen flex flex-col font-sans relative bg-white text-slate-800">
+        <div className="min-h-screen flex flex-col font-sans relative bg-white dark:bg-[#070b14] text-slate-800 dark:text-slate-100 transition-colors duration-200">
             <CartDrawer />
             <WishlistDrawer />
-            <CustomerNavDrawer 
-                isOpen={isNavDrawerOpen} 
-                onClose={() => setIsNavDrawerOpen(false)} 
+            <CustomerNavDrawer
+                isOpen={isNavDrawerOpen}
+                onClose={() => setIsNavDrawerOpen(false)}
             />
 
             <LocationPickerModal
@@ -120,25 +120,25 @@ const CustomerLayout = () => {
             />
 
             {!isLandingPage && (
-                <header className={`bg-white/95 backdrop-blur-md border-b border-slate-100 fixed top-0 left-0 right-0 z-40 shadow-[0_2px_12px_rgba(0,0,0,0.03)] ${isNative ? 'pt-8' : 'pt-[env(safe-area-inset-top,0px)]'}`}>
+                <header className={`bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 fixed top-0 left-0 right-0 z-40 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 ${isNative ? 'pt-8' : 'pt-[env(safe-area-inset-top,0px)]'}`}>
                     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-[76px] flex items-center justify-between gap-1.5 sm:gap-4">
                         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
                             {/* Back Button */}
                             <button
                                 type="button"
                                 onClick={() => window.history.back()}
-                                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 transition-colors shrink-0 flex items-center justify-center border border-slate-200 shadow-xs cursor-pointer"
+                                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-300 text-slate-700 dark:text-slate-200 transition-colors shrink-0 flex items-center justify-center border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer"
                                 aria-label="Go Back"
                                 title="Go Back"
                             >
-                                <ArrowLeft size={16} className="text-slate-700 stroke-[2.2]" />
+                                <ArrowLeft size={16} className="text-slate-700 dark:text-slate-200 stroke-[2.2]" />
                             </button>
 
                             <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0 group ml-0.5">
                                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-md shadow-[#FF5A1F]/25 group-hover:scale-105 transition-transform shrink-0">
                                     <UtensilsCrossed size={17} className="stroke-[2.2]" />
                                 </div>
-                                <span className="text-base sm:text-[22px] font-black tracking-tight text-slate-900 leading-none">
+                                <span className="text-base sm:text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-none">
                                     Food<span className="text-[#FF5A1F]">Nest</span>
                                 </span>
                             </Link>
@@ -146,8 +146,8 @@ const CustomerLayout = () => {
                             {/* Active Page / Section Breadcrumb Title (Desktop/Tablet) */}
                             {activeSectionTitle && (
                                 <div className="hidden md:flex items-center gap-1.5 min-w-0 text-left">
-                                    <span className="text-slate-300">/</span>
-                                    <span className="text-xs sm:text-sm font-bold text-slate-800 truncate max-w-[140px]">
+                                    <span className="text-slate-300 dark:text-slate-600">/</span>
+                                    <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[140px]">
                                         {activeSectionTitle}
                                     </span>
                                 </div>
@@ -157,7 +157,7 @@ const CustomerLayout = () => {
                             <button
                                 type="button"
                                 onClick={() => setIsLocationPickerOpen(true)}
-                                className="hidden md:flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-orange-200 bg-slate-50 hover:bg-orange-50/70 text-slate-700 hover:text-[#FF5A1F] text-xs font-bold transition-all shadow-xs cursor-pointer max-w-[180px] shrink truncate ml-1"
+                                className="hidden md:flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-200 bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50/70 text-slate-700 dark:text-slate-200 hover:text-[#FF5A1F] text-xs font-bold transition-all shadow-xs cursor-pointer max-w-[180px] shrink truncate ml-1"
                                 title="Click to detect or change delivery location"
                             >
                                 <MapPin size={12} className="text-[#FF5A1F] shrink-0" />
@@ -167,11 +167,10 @@ const CustomerLayout = () => {
                         </div>
 
                         <nav className="hidden lg:flex items-center gap-7 text-[15px] font-semibold">
-                            <Link to="/explore" className={`relative py-1.5 transition-colors ${location.pathname === '/' || location.pathname === '/explore' ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 hover:text-[#FF5A1F]'}`}>Home</Link>
-                            <Link to="/explore#featured-restaurants" className="text-slate-600 hover:text-[#FF5A1F] transition-colors py-1.5">Restaurants</Link>
-                            <Link to="/menu" className={`relative py-1.5 transition-colors ${location.pathname.startsWith('/menu') ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 hover:text-[#FF5A1F]'}`}>Menu</Link>
-                            <Link to="/explore#offers" className="text-slate-600 hover:text-[#FF5A1F] transition-colors py-1.5">Offers</Link>
-                            <Link to="/explore#how-it-works" className="text-slate-600 hover:text-[#FF5A1F] transition-colors py-1.5">About Us</Link>
+                            <Link to="/explore" className={`relative py-1.5 transition-colors ${location.pathname === '/' || location.pathname === '/explore' ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F]'}`}>Home</Link>
+                            <Link to="/explore#featured-restaurants" className="text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors py-1.5">Restaurants</Link>
+                            <Link to="/menu" className={`relative py-1.5 transition-colors ${location.pathname.startsWith('/menu') ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F]'}`}>Menu</Link>
+                            <Link to="/explore#how-it-works" className="text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors py-1.5">About Us</Link>
                         </nav>
 
                         <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto pr-1 sm:pr-2">
@@ -324,12 +323,12 @@ const CustomerLayout = () => {
             </main>
 
             {/* Mobile Bottom Navigation (Persistent native app bar with active indicator and safe-area support) */}
-            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 px-3 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors duration-200">
                 <Link
                     to="/explore"
                     className={`flex flex-col items-center transition-colors ${location.pathname === '/' || location.pathname === '/explore'
                         ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 hover:text-slate-800'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <UtensilsCrossed size={19} className="stroke-[2.2]" />
@@ -339,7 +338,7 @@ const CustomerLayout = () => {
                     to="/menu"
                     className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/menu')
                         ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 hover:text-slate-800'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <ShoppingBag size={19} className="stroke-[2.2]" />
@@ -349,7 +348,7 @@ const CustomerLayout = () => {
                     to="/reservations"
                     className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/reservations')
                         ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 hover:text-slate-800'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <CalendarDays size={19} className="stroke-[2.2]" />
@@ -359,7 +358,7 @@ const CustomerLayout = () => {
                     to="/profile"
                     className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile')
                         ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 hover:text-slate-800'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <User size={19} className="stroke-[2.2]" />
@@ -395,7 +394,6 @@ const CustomerLayout = () => {
                                 <li><Link to="/explore" className="hover:text-[#FF5A1F] transition-colors">Home</Link></li>
                                 <li><Link to="/explore#featured-restaurants" className="hover:text-[#FF5A1F] transition-colors">Restaurants</Link></li>
                                 <li><Link to="/menu" className="hover:text-[#FF5A1F] transition-colors">Menu</Link></li>
-                                <li><Link to="/explore#offers" className="hover:text-[#FF5A1F] transition-colors">Offers</Link></li>
                                 <li><Link to="/explore#how-it-works" className="hover:text-[#FF5A1F] transition-colors">About Us</Link></li>
                             </ul>
                         </div>
@@ -424,17 +422,17 @@ const CustomerLayout = () => {
                         <div>
                             <h4 className="text-xs font-bold text-white mb-3.5 tracking-wider uppercase">Download Our App</h4>
                             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                                <a 
-                                    href="https://play.google.com/store" 
-                                    target="_blank" 
+                                <a
+                                    href="https://play.google.com/store"
+                                    target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer hover:bg-slate-700 transition-colors shadow-2xs"
                                 >
                                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none">
-                                        <path d="M3.609 1.814L13.793 12 3.61 22.186c-.305-.205-.5-.544-.5-.956V2.77c0-.412.195-.751.5-.956z" fill="#00C1A6"/>
-                                        <path d="M14.847 13.054l2.585 2.586-11.75 6.67 9.165-9.256z" fill="#FF3333"/>
-                                        <path d="M14.847 10.946L5.682 1.69l11.75 6.67-2.585 2.586z" fill="#0086F0"/>
-                                        <path d="M17.432 12l2.07 1.176c.72.408.72 1.076 0 1.485L17.432 15.837 15.54 13.882 17.432 12z" fill="#FFBA00"/>
+                                        <path d="M3.609 1.814L13.793 12 3.61 22.186c-.305-.205-.5-.544-.5-.956V2.77c0-.412.195-.751.5-.956z" fill="#00C1A6" />
+                                        <path d="M14.847 13.054l2.585 2.586-11.75 6.67 9.165-9.256z" fill="#FF3333" />
+                                        <path d="M14.847 10.946L5.682 1.69l11.75 6.67-2.585 2.586z" fill="#0086F0" />
+                                        <path d="M17.432 12l2.07 1.176c.72.408.72 1.076 0 1.485L17.432 15.837 15.54 13.882 17.432 12z" fill="#FFBA00" />
                                     </svg>
                                     <span>Google Play</span>
                                 </a>

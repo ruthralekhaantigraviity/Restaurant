@@ -545,11 +545,300 @@ html.dark .hover\:bg-gray-100:hover {
 }
 
 
-/* Dark mode overrides for Tailwind white utilities used in customer pages */
-.dark .bg-white { background-color: #1e293b !important; }
-.dark .bg-white\/95 { background-color: rgba(30,41,59,.95) !important; }
-.dark .bg-white\/75 { background-color: rgba(30,41,59,.75) !important; }
-.dark .text-slate-800 { color: #f1f5f9 !important; }
-.dark .text-slate-700 { color: #e2e8f0 !important; }
-.dark .border-slate-100 { border-color: #334155 !important; }
-.dark .border-slate-200 { border-color: #475569 !important; }
+/* ===================================================================
+   FOODNEST CUSTOMER PORTAL COMPREHENSIVE DARK THEME SYSTEM
+   Applies across all customer pages, navigation bars, bottom navs,
+   drawers, modals, dish cards, restaurant cards, tabs, and forms.
+   =================================================================== */
+
+/* Root and Base Dark Background */
+html.dark,
+html.dark body,
+html.dark #root {
+  background-color: #070b14 !important;
+  color: #f8fafc !important;
+}
+
+/* Landing Page Main Sections in Dark Mode */
+html.dark #home,
+html.dark #offers,
+html.dark #how-it-works,
+html.dark #featured-restaurants,
+html.dark #popular-dishes {
+  background-color: #070b14 !important;
+}
+
+/* Custom Landing Page Warm Canvases in Dark Mode */
+.dark .bg-\[\#FAF6F0\],
+.dark .bg-\[\#FAFAF8\],
+.dark .bg-\[\#FCF9F5\],
+.dark .bg-\[\#F8F5EE\] {
+  background-color: #070b14 !important;
+}
+
+/* Offer Card Gradient in Dark Mode */
+.dark .bg-\[\#FFF5ED\],
+.dark .bg-\[\#FFF9F3\] {
+  background-color: #0f172a !important;
+}
+
+/* Customer Headers, Navbars & Sticky Bars */
+html.dark header,
+html.dark nav.sticky,
+html.dark nav[aria-label],
+html.dark .customer-header {
+  background-color: rgba(13, 21, 39, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Mobile Bottom Navigation Bar */
+html.dark .fixed.bottom-0.bg-white\/95 {
+  background-color: rgba(13, 21, 39, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* General Customer Surfaces & Cards */
+.dark .bg-white {
+  background-color: #0f172a !important;
+}
+.dark .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.95) !important;
+}
+.dark .bg-white\/90 {
+  background-color: rgba(15, 23, 42, 0.90) !important;
+}
+.dark .bg-white\/80 {
+  background-color: rgba(15, 23, 42, 0.80) !important;
+}
+.dark .bg-white\/75 {
+  background-color: rgba(15, 23, 42, 0.75) !important;
+}
+.dark .bg-white\/70 {
+  background-color: rgba(15, 23, 42, 0.70) !important;
+}
+.dark .bg-white\/50 {
+  background-color: rgba(15, 23, 42, 0.50) !important;
+}
+
+/* Secondary Backgrounds (Slate & Gray) */
+.dark .bg-slate-50,
+.dark .bg-gray-50,
+.dark [class*="bg-slate-50"]:not([class*="dark:"]):not(.auth-input):not(.auth-page):not(.auth-form-container),
+.dark [class*="bg-gray-50"]:not([class*="dark:"]):not(.auth-input):not(.auth-page):not(.auth-form-container),
+.dark .bg-slate-50\/95,
+.dark .bg-slate-50\/90,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/40,
+.dark .bg-slate-50\/30,
+.dark .bg-gray-50\/95,
+.dark .bg-gray-50\/90,
+.dark .bg-gray-50\/80,
+.dark .bg-gray-50\/70,
+.dark .bg-gray-50\/60,
+.dark .bg-gray-50\/50,
+.dark .bg-gray-50\/40,
+.dark .bg-gray-50\/30 {
+  background-color: #0a0f1d !important;
+}
+
+.dark .bg-slate-100,
+.dark .bg-gray-100,
+.dark [class*="bg-slate-100"]:not([class*="dark:"]):not(.auth-input):not(.auth-page):not(.auth-form-container),
+.dark [class*="bg-gray-100"]:not([class*="dark:"]):not(.auth-input):not(.auth-page):not(.auth-form-container),
+.dark .bg-slate-100\/95,
+.dark .bg-slate-100\/90,
+.dark .bg-slate-100\/80,
+.dark .bg-slate-100\/70,
+.dark .bg-slate-100\/60,
+.dark .bg-slate-100\/50,
+.dark .bg-gray-100\/95,
+.dark .bg-gray-100\/90,
+.dark .bg-gray-100\/80,
+.dark .bg-gray-100\/70,
+.dark .bg-gray-100\/60,
+.dark .bg-gray-100\/50 {
+  background-color: #131d33 !important;
+}
+.dark .bg-slate-200,
+.dark .bg-gray-200 {
+  background-color: #1e293b !important;
+}
+.dark .bg-slate-300,
+.dark .bg-gray-300 {
+  background-color: #334155 !important;
+}
+
+/* Soft Tinted Backgrounds in Dark Mode */
+.dark .bg-orange-50 {
+  background-color: rgba(255, 90, 31, 0.12) !important;
+}
+.dark .bg-orange-50\/70,
+.dark .bg-orange-50\/60,
+.dark .bg-orange-50\/50 {
+  background-color: rgba(255, 90, 31, 0.10) !important;
+}
+.dark .bg-orange-100 {
+  background-color: rgba(255, 90, 31, 0.20) !important;
+}
+.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.20) !important;
+}
+.dark .bg-emerald-50,
+.dark .bg-green-50 {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+.dark .bg-emerald-100,
+.dark .bg-green-100 {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+}
+.dark .bg-rose-50,
+.dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.12) !important;
+}
+.dark .bg-rose-100,
+.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.20) !important;
+}
+.dark .bg-blue-50,
+.dark .bg-indigo-50 {
+  background-color: rgba(59, 130, 246, 0.12) !important;
+}
+
+/* Text Colors */
+.dark .text-slate-900,
+.dark .text-gray-900,
+.dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6 {
+  color: #ffffff !important;
+}
+.dark .text-slate-800,
+.dark .text-gray-800 {
+  color: #f1f5f9 !important;
+}
+.dark .text-slate-700,
+.dark .text-gray-700 {
+  color: #cbd5e1 !important;
+}
+.dark .text-slate-600,
+.dark .text-gray-600 {
+  color: #94a3b8 !important;
+}
+.dark .text-slate-500,
+.dark .text-gray-500 {
+  color: #94a3b8 !important;
+}
+.dark .text-slate-400,
+.dark .text-gray-400 {
+  color: #64748b !important;
+}
+
+/* Border Overrides */
+.dark .border-slate-100,
+.dark .border-gray-100 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+.dark .border-slate-200,
+.dark .border-gray-200 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.dark .border-slate-200\/80,
+.dark .border-gray-200\/80 {
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+.dark .border-slate-300,
+.dark .border-gray-300 {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.dark .border-orange-100,
+.dark .border-orange-200 {
+  border-color: rgba(255, 90, 31, 0.25) !important;
+}
+.dark .border-emerald-100,
+.dark .border-green-100 {
+  border-color: rgba(16, 185, 129, 0.25) !important;
+}
+.dark .border-rose-100,
+.dark .border-red-100 {
+  border-color: rgba(239, 68, 68, 0.25) !important;
+}
+
+/* Hover State Overrides */
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-gray-50:hover {
+  background-color: #141f36 !important;
+}
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-gray-100:hover {
+  background-color: #1a2844 !important;
+}
+.dark .hover\:bg-slate-200:hover,
+.dark .hover\:bg-gray-200:hover {
+  background-color: #243556 !important;
+}
+.dark .hover\:bg-orange-50:hover,
+.dark .hover\:bg-orange-50\/70:hover,
+.dark .hover\:bg-orange-50\/60:hover,
+.dark .hover\:bg-orange-50\/40:hover {
+  background-color: rgba(255, 90, 31, 0.18) !important;
+}
+.dark .hover\:bg-orange-100:hover {
+  background-color: rgba(255, 90, 31, 0.28) !important;
+}
+.dark .hover\:bg-red-50:hover,
+.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
+
+/* Divide Utilities */
+.dark .divide-slate-100 > * + *,
+.dark .divide-slate-200 > * + *,
+.dark .divide-gray-100 > * + *,
+.dark .divide-gray-200 > * + * {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Inputs, Textareas, and Dropdown Selects */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not(.auth-input),
+html.dark textarea:not(.auth-input),
+html.dark select:not(.auth-input) {
+  background-color: #0a0f1d !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not(.auth-input):focus,
+html.dark textarea:not(.auth-input):focus,
+html.dark select:not(.auth-input):focus {
+  background-color: #0f172a !important;
+  border-color: #FF5A1F !important;
+  box-shadow: 0 0 0 1px #FF5A1F !important;
+}
+
+html.dark select option {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+/* Modals, Drawers and Dialog Overrides */
+html.dark .fixed.z-50 .bg-white,
+html.dark aside.z-50,
+html.dark [role="dialog"] {
+  background-color: #0f172a !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+/* Dishes & Restaurant Cards in Customer Grid */
+html.dark .shadow-xs,
+html.dark .shadow-sm,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl,
+html.dark .shadow-2xl {
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.45) !important;
+}

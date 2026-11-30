@@ -99,20 +99,20 @@ export default function LocationPickerModal({
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-100 flex flex-col animate-in zoom-in-95 duration-200 text-left"
+        className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col animate-in zoom-in-95 duration-200 text-left transition-colors duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#FF5A1F] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#FF5A1F] flex items-center justify-center shrink-0">
               <MapPin size={20} />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
                 Choose Your Location
               </h3>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                 Find restaurants and verified outlets delivering to you
               </p>
             </div>
@@ -120,7 +120,7 @@ export default function LocationPickerModal({
           <button 
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -133,7 +133,7 @@ export default function LocationPickerModal({
             type="button"
             onClick={handleDetectGPS}
             disabled={isDetecting}
-            className="w-full flex items-center justify-between p-3.5 rounded-xl border border-orange-200 bg-orange-50/70 hover:bg-orange-100/80 active:scale-[0.99] text-[#FF5A1F] font-bold text-xs sm:text-sm transition-all shadow-xs cursor-pointer"
+            className="w-full flex items-center justify-between p-3.5 rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50/70 dark:bg-orange-950/30 hover:bg-orange-100/80 dark:hover:bg-orange-950/50 active:scale-[0.99] text-[#FF5A1F] font-bold text-xs sm:text-sm transition-all shadow-xs cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-[#FF5A1F] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -144,10 +144,10 @@ export default function LocationPickerModal({
                 )}
               </div>
               <div className="text-left">
-                <p className="font-extrabold text-slate-900 leading-tight">
+                <p className="font-extrabold text-slate-900 dark:text-white leading-tight">
                   {isDetecting ? 'Detecting Your Location...' : 'Use Current Location'}
                 </p>
-                <p className="text-[11px] text-slate-500 font-medium">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                   Using GPS &amp; high precision network detection
                 </p>
               </div>
@@ -165,7 +165,7 @@ export default function LocationPickerModal({
               placeholder="Search city, area, or neighborhood..."
               value={searchCity}
               onChange={(e) => setSearchCity(e.target.value)}
-              className="w-full pl-9 pr-20 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#FF5A1F] focus:bg-white transition-all"
+              className="w-full pl-9 pr-20 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#FF5A1F] focus:bg-white dark:focus:bg-slate-900 transition-all"
             />
             {searchCity && (
               <button
@@ -179,11 +179,11 @@ export default function LocationPickerModal({
 
           {/* Current Selection Status */}
           {currentLocation && (
-            <div className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-xl border border-slate-200/80 text-xs">
+            <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs">
               <div className="flex items-center gap-2 truncate">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-slate-500 font-medium">Selected:</span>
-                <span className="font-bold text-slate-800 truncate">{currentLocation}</span>
+                <span className="text-slate-500 dark:text-slate-400 font-medium">Selected:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{currentLocation}</span>
               </div>
               <button
                 type="button"

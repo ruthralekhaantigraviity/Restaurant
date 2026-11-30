@@ -730,20 +730,20 @@ const tabBarScrollRef = useRef(null);
 // Listen to custom tab change events and URL parameter changes
 useEffect(() => {
     const handleTabEvent = (e) => {
-        if (e.detail?.tab && e.detail.tab !== activeTab) {
-            setActiveTab(e.detail.tab);
+        if (e.detail?.tab) {
+            setActiveTab(prev => (prev !== e.detail.tab ? e.detail.tab : prev));
         }
     };
     window.addEventListener('customer-tab-change', handleTabEvent);
     return () => window.removeEventListener('customer-tab-change', handleTabEvent);
-}, [activeTab]);
+}, []);
 
 useEffect(() => {
     const urlTab = new URLSearchParams(location.search).get('tab');
-    if (urlTab && urlTab !== activeTab) {
-        setActiveTab(urlTab);
+    if (urlTab) {
+        setActiveTab(prev => (prev !== urlTab ? urlTab : prev));
     }
-}, [location.search, activeTab]);
+}, [location.search]);
 
 useEffect(() => {
     // Keep tab changes completely stable: do not scroll or shift window or buttons
@@ -758,9 +758,9 @@ const ActiveTabIcon = activeTabObj?.icon || LayoutGrid;
 return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-1 sm:pt-4 pb-0 flex flex-col text-slate-800">
         {/* Dashboard Navigation Bar - All Tabs Directly Visible & Stationary (No Overlapping, No Sliding, No Jitter) */}
-        <div className="shrink-0 mb-3 z-30">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl p-1.5 sm:p-2 border border-slate-200/90 shadow-xs">
-                <div ref={tabBarScrollRef} className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5">
+        <div className="shrink-0 mb-3 z-30 isolate">
+            <div className="bg-white dark:bg-[#0f172a] rounded-2xl p-1.5 sm:p-2 border border-slate-200/90 dark:border-slate-800 shadow-xs transition-colors duration-150">
+                <div ref={tabBarScrollRef} className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 scroll-smooth">
                     {CUSTOMER_DASHBOARD_TABS.map(tab => {
                         const isTabActive = activeTab === tab.id;
                         const TabIcon = tab.icon;
@@ -774,15 +774,15 @@ return (
                                     setActiveTab(tab.id);
                                     navigate(`/profile?tab=${tab.id}`, { replace: true });
                                 }}
-                                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer select-none transition-none ${
+                                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors duration-150 ${
                                     isTabActive
-                                        ? 'bg-[#FF5A1F] text-white border border-[#FF5A1F]'
-                                        : 'text-slate-600 bg-slate-50 hover:bg-orange-50 hover:text-[#FF5A1F] border border-slate-200/80 hover:border-orange-200'
+                                        ? 'bg-[#FF5A1F] text-white border border-[#FF5A1F] shadow-xs'
+                                        : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#0a0f1d] hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-[#FF5A1F] dark:hover:text-[#ff7844] border border-slate-200/80 dark:border-slate-800 hover:border-orange-200 dark:hover:border-orange-800/60'
                                 }`}
-                                title={tab.desc}
+                                aria-label={tab.name}
                             >
-                                <TabIcon size={14} className={isTabActive ? 'text-white' : 'text-slate-500'} />
-                                <span>{tab.name}</span>
+                                <TabIcon size={14} className={`pointer-events-none shrink-0 ${isTabActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                                <span className="pointer-events-none">{tab.name}</span>
                             </button>
                         );
                     })}
@@ -798,7 +798,7 @@ return (
 
             {/* Header Welcome banner with Landing Page Warm Organic Gradient Canvas - ONLY displayed on Overview */}
             {activeTab === 'overview' && (
-                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-white via-[#FCF9F5] to-[#F8F5EE] p-4 sm:p-7 border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col md:flex-row justify-between items-center gap-4 sm:gap-6">
+                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-white via-[#FCF9F5] to-[#F8F5EE] dark:from-[#0b1120] dark:via-[#0e172a] dark:to-[#0b1120] p-4 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col md:flex-row justify-between items-center gap-4 sm:gap-6 transition-colors duration-200">
                     {/* Soft ambient blur glow */}
                         <div className="absolute top-0 left-0 w-64 h-64 bg-gradient-to-br from-emerald-100/30 via-orange-100/20 to-transparent rounded-full blur-2xl pointer-events-none" />
 
@@ -1937,46 +1937,46 @@ return (
 
                                                                             {/* Tab: Loyalty & Rewards */}
                                                                             {activeTab === 'loyalty' && (
-                                                                                <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-4 sm:space-y-6">
+                                                                                <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4 sm:space-y-6 transition-colors">
                                                                                     <div>
-                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 font-sans">Loyalty & Rewards Program</h3>
-                                                                                        <p className="text-gray-500 text-[11px] sm:text-xs mt-0.5">Track your points, redeem rewards, and view membership tiers</p>
+                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-sans">Loyalty & Rewards Program</h3>
+                                                                                        <p className="text-gray-500 dark:text-slate-400 text-[11px] sm:text-xs mt-0.5">Track your points, redeem rewards, and view membership tiers</p>
                                                                                     </div>
 
                                                                                     <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
-                                                                                        {/* Loyalty Tier Card (Modern Clean Light UI) */}
-                                                                                        <div className="bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-amber-100/30 rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-slate-900 shadow-xs relative overflow-hidden border border-amber-200/90">
-                                                                                            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
+                                                                                        {/* Loyalty Tier Card */}
+                                                                                        <div className="bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-amber-100/30 dark:from-[#151f38] dark:via-[#0c1322] dark:to-[#17213b] rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-slate-900 dark:text-white shadow-xs dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)] relative overflow-hidden border border-amber-200/90 dark:border-amber-500/30 transition-colors">
+                                                                                            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400/10 dark:bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
                                                                                             <div className="flex items-center justify-between relative z-10">
                                                                                                 <div className="flex items-center gap-2.5">
-                                                                                                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-md shadow-[#FF5A1F]/25 shrink-0">
+                                                                                                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-[#FF5A1F] to-amber-500 text-white flex items-center justify-center shadow-md shadow-[#FF5A1F]/30 shrink-0">
                                                                                                         <Crown size={18} className="fill-white" />
                                                                                                     </div>
                                                                                                     <div>
-                                                                                                        <span className="block font-black tracking-wider text-xs sm:text-sm text-slate-900">{tierName} Member</span>
-                                                                                                        <span className="block text-[10px] sm:text-xs text-slate-500 font-medium">FoodNest Rewards & VIP Club</span>
+                                                                                                        <span className="block font-black tracking-wider text-xs sm:text-sm text-slate-900 dark:text-white uppercase">{tierName} Member</span>
+                                                                                                        <span className="block text-[10px] sm:text-xs text-slate-500 dark:text-slate-300 font-medium">FoodNest Rewards & VIP Club</span>
                                                                                                     </div>
                                                                                                 </div>
-                                                                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black border border-amber-200 shadow-2xs">
-                                                                                                    <Sparkles size={13} className="text-amber-600 animate-pulse" />
+                                                                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 text-xs font-black border border-amber-200 dark:border-amber-700/60 shadow-2xs">
+                                                                                                    <Sparkles size={13} className="text-amber-600 dark:text-amber-400 animate-pulse" />
                                                                                                     <span>Active Tier</span>
                                                                                                 </div>
                                                                                             </div>
 
                                                                                             <div className="mt-5 sm:mt-6 space-y-1 relative z-10">
-                                                                                                <span className="text-[10px] sm:text-xs text-slate-500 font-extrabold uppercase tracking-wider block">Available Balance</span>
-                                                                                                <h2 className="text-3xl sm:text-5xl font-black font-sans text-slate-900">
-                                                                                                    {userPoints.toLocaleString()} <span className="text-lg sm:text-2xl font-bold text-[#FF5A1F]">Pts</span>
+                                                                                                <span className="text-[10px] sm:text-xs text-slate-500 dark:text-amber-400 font-black uppercase tracking-wider block">Available Balance</span>
+                                                                                                <h2 className="text-3xl sm:text-5xl font-black font-sans text-slate-900 dark:text-white">
+                                                                                                    {userPoints.toLocaleString()} <span className="text-lg sm:text-2xl font-bold text-[#FF5A1F] dark:text-[#ff7844]">Pts</span>
                                                                                                 </h2>
-                                                                                                <p className="text-xs text-slate-600 font-medium">Value: ₹{(userPoints * 0.1).toFixed(2)} (Instant discount applicable at checkout)</p>
+                                                                                                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">Value: ₹{(userPoints * 0.1).toFixed(2)} (Instant discount applicable at checkout)</p>
                                                                                             </div>
 
-                                                                                            <div className="mt-5 sm:mt-6 pt-4 border-t border-amber-200/60 space-y-2 relative z-10">
+                                                                                            <div className="mt-5 sm:mt-6 pt-4 border-t border-amber-200/60 dark:border-slate-700/60 space-y-2 relative z-10">
                                                                                                 <div className="flex justify-between text-xs font-bold">
-                                                                                                    <span className="text-slate-600">Resto Platinum Tier Progress</span>
-                                                                                                    <span className="text-[#FF5A1F]">80% Complete</span>
+                                                                                                    <span className="text-slate-600 dark:text-slate-200">Resto Platinum Tier Progress</span>
+                                                                                                    <span className="text-[#FF5A1F] dark:text-[#ff7844] font-black">80% Complete</span>
                                                                                                 </div>
-                                                                                                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden border border-amber-200/60">
+                                                                                                <div className="h-2.5 bg-slate-100 dark:bg-slate-800/90 rounded-full overflow-hidden border border-amber-200/60 dark:border-slate-700/80">
                                                                                                     <div className="h-full bg-gradient-to-r from-[#FF5A1F] to-amber-500 w-[80%] rounded-full shadow-xs"></div>
                                                                                                 </div>
                                                                                             </div>
@@ -1987,29 +1987,29 @@ return (
 
                                                                             {/* Tab: Wallet */}
                                                                             {activeTab === 'wallet' && (
-                                                                                <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-4 sm:space-y-6">
+                                                                                <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4 sm:space-y-6 transition-colors">
                                                                                     <div>
-                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 font-sans">Customer Wallet</h3>
-                                                                                        <p className="text-gray-500 text-[11px] sm:text-xs mt-0.5">Add credits, check transactions, and manage 1-click checkout options</p>
+                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-sans">Customer Wallet</h3>
+                                                                                        <p className="text-gray-500 dark:text-slate-400 text-[11px] sm:text-xs mt-0.5">Add credits, check transactions, and manage 1-click checkout options</p>
                                                                                     </div>
 
                                                                                     <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
                                                                                         {/* Wallet Card */}
-                                                                                        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-sm relative overflow-hidden flex flex-col justify-between">
-                                                                                            <div className="absolute top-0 right-0 w-28 h-28 bg-orange-50 rounded-full blur-2xl pointer-events-none"></div>
+                                                                                        <div className="bg-white dark:bg-[#0a0f1d] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm relative overflow-hidden flex flex-col justify-between transition-colors">
+                                                                                            <div className="absolute top-0 right-0 w-28 h-28 bg-orange-50 dark:bg-orange-950/20 rounded-full blur-2xl pointer-events-none"></div>
                                                                                             <div className="flex justify-between items-center relative z-10">
                                                                                                 <div className="flex items-center gap-2">
-                                                                                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                                                                                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-100 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                                                                                                         <Wallet size={16} />
                                                                                                     </div>
-                                                                                                    <span className="font-extrabold text-xs sm:text-sm text-gray-900">FoodNest Secure Wallet</span>
+                                                                                                    <span className="font-extrabold text-xs sm:text-sm text-gray-900 dark:text-white">FoodNest Secure Wallet</span>
                                                                                                 </div>
-                                                                                                <span className="text-[9px] sm:text-[10px] font-black text-green-700 bg-green-50 border border-green-100 px-2 py-0.5 rounded-full">ACTIVE</span>
+                                                                                                <span className="text-[9px] sm:text-[10px] font-black text-green-700 dark:text-emerald-400 bg-green-50 dark:bg-emerald-950/50 border border-green-100 dark:border-emerald-800/60 px-2 py-0.5 rounded-full">ACTIVE</span>
                                                                                             </div>
 
                                                                                             <div className="relative z-10 space-y-0.5 sm:space-y-1 my-4 sm:my-5">
-                                                                                                <span className="text-[9px] sm:text-[10px] text-gray-400 font-extrabold uppercase tracking-wider block">Wallet Balance</span>
-                                                                                                <h2 className="text-3xl sm:text-5xl font-black font-sans text-gray-950">₹{walletBalance.toFixed(2)}</h2>
+                                                                                                <span className="text-[9px] sm:text-[10px] text-gray-400 dark:text-slate-400 font-extrabold uppercase tracking-wider block">Wallet Balance</span>
+                                                                                                <h2 className="text-3xl sm:text-5xl font-black font-sans text-gray-950 dark:text-white">₹{walletBalance.toFixed(2)}</h2>
                                                                                             </div>
 
                                                                                             <div className="flex gap-2 sm:gap-3 relative z-10">
@@ -2024,20 +2024,20 @@ return (
 
                                                                                         {/* Ledger records */}
                                                                                         <div className="space-y-2.5 min-w-0 pr-0.5 flex-1">
-                                                                                            <h4 className="font-extrabold text-xs sm:text-sm text-gray-900">Recent Transactions</h4>
+                                                                                            <h4 className="font-extrabold text-xs sm:text-sm text-gray-900 dark:text-white">Recent Transactions</h4>
                                                                                             {walletTransactions.length === 0 ? (
-                                                                                                <div className="border border-dashed border-gray-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 bg-gray-50/50 text-center">
-                                                                                                    <p className="text-xs font-semibold text-gray-500">No wallet transactions recorded yet.</p>
-                                                                                                    <p className="text-[11px] text-gray-400 mt-0.5">Deposits and refunds will appear here in real-time.</p>
+                                                                                                <div className="border border-dashed border-gray-200 dark:border-slate-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 bg-gray-50/50 dark:bg-[#0a0f1d] text-center">
+                                                                                                    <p className="text-xs font-semibold text-gray-500 dark:text-slate-400">No wallet transactions recorded yet.</p>
+                                                                                                    <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-0.5">Deposits and refunds will appear here in real-time.</p>
                                                                                                 </div>
                                                                                             ) : (
                                                                                                 walletTransactions.map(tx => (
-                                                                                                    <div key={tx.id} className="border border-gray-100 rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-gray-50/60 flex justify-between items-center text-xs">
+                                                                                                    <div key={tx.id} className="border border-gray-100 dark:border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-gray-50/60 dark:bg-[#0a0f1d] flex justify-between items-center text-xs transition-colors">
                                                                                                         <div>
-                                                                                                            <p className="font-bold text-gray-900 text-xs sm:text-sm">{tx.description}</p>
-                                                                                                            <p className="text-[10px] text-gray-400 mt-0.5">{tx.date} • Ref #{tx.ref}</p>
+                                                                                                            <p className="font-bold text-gray-900 dark:text-white text-xs sm:text-sm">{tx.description}</p>
+                                                                                                            <p className="text-[10px] text-gray-400 dark:text-slate-400 mt-0.5">{tx.date} • Ref #{tx.ref}</p>
                                                                                                         </div>
-                                                                                                        <span className={`font-black text-xs sm:text-sm ${tx.type === 'credit' ? 'text-green-600' : 'text-red-600'}`}>
+                                                                                                        <span className={`font-black text-xs sm:text-sm ${tx.type === 'credit' ? 'text-green-600 dark:text-emerald-400' : 'text-red-600 dark:text-rose-400'}`}>
                                                                                                             {tx.type === 'credit' ? `+₹${tx.amount.toFixed(2)}` : `-₹${tx.amount.toFixed(2)}`}
                                                                                                         </span>
                                                                                                     </div>
@@ -2050,10 +2050,10 @@ return (
 
                                                                             {/* Tab: Offers & Coupons */}
                                                                             {activeTab === 'offers' && (
-                                                                                <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-4 sm:space-y-6">
+                                                                                <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4 sm:space-y-6 transition-colors">
                                                                                     <div>
-                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 font-sans">Offers & Coupons</h3>
-                                                                                        <p className="text-gray-500 text-[11px] sm:text-xs mt-0.5">Apply coupons at checkout for discounts and complimentary delivery</p>
+                                                                                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-sans">Offers & Coupons</h3>
+                                                                                        <p className="text-gray-500 dark:text-slate-400 text-[11px] sm:text-xs mt-0.5">Apply coupons at checkout for discounts and complimentary delivery</p>
                                                                                     </div>
 
                                                                                     {loadingOffers ? (
@@ -2061,41 +2061,41 @@ return (
                                                                                             <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-orange-600 mx-auto"></div>
                                                                                         </div>
                                                                                     ) : liveOffers.length === 0 ? (
-                                                                                        <div className="text-center py-8 sm:py-12 text-gray-400 bg-gray-50 rounded-2xl sm:rounded-3xl border border-dashed border-gray-200 p-4">
-                                                                                            <p className="text-xs sm:text-sm font-bold text-gray-700">No active coupons available right now.</p>
-                                                                                            <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5">Check back soon when new restaurant offers are released!</p>
+                                                                                        <div className="text-center py-8 sm:py-12 text-gray-400 dark:text-slate-400 bg-gray-50 dark:bg-[#0a0f1d] rounded-2xl sm:rounded-3xl border border-dashed border-gray-200 dark:border-slate-800 p-4">
+                                                                                            <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-slate-200">No active coupons available right now.</p>
+                                                                                            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-slate-400 mt-0.5">Check back soon when new restaurant offers are released!</p>
                                                                                         </div>
                                                                                     ) : (
                                                                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 animate-in fade-in duration-300">
                                                                                             {liveOffers.map((offer) => (
-                                                                                                <div key={offer._id || offer.code} className="border border-orange-200/80 bg-orange-50/40 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl space-y-3 border-dashed relative overflow-hidden flex flex-col justify-between shadow-2xs">
+                                                                                                <div key={offer._id || offer.code} className="border border-orange-200/80 dark:border-orange-800/60 bg-orange-50/40 dark:bg-[#0a0f1d] p-3.5 sm:p-5 rounded-xl sm:rounded-2xl space-y-3 border-dashed relative overflow-hidden flex flex-col justify-between shadow-2xs transition-colors">
                                                                                                     <div className="absolute top-0 right-0 w-20 h-20 bg-orange-500/5 rounded-full blur-xl pointer-events-none"></div>
                                                                                                     <div>
                                                                                                         <div className="flex justify-between items-center gap-2">
                                                                                                             <span className="bg-orange-600 text-white font-extrabold text-[8px] sm:text-[9px] px-2 py-0.5 rounded tracking-wide uppercase">Active Promo</span>
                                                                                                             {offer.expiresAt && (
-                                                                                                                <span className="text-[9px] sm:text-[10px] font-bold text-gray-500">
+                                                                                                                <span className="text-[9px] sm:text-[10px] font-bold text-gray-500 dark:text-slate-400">
                                                                                                                     Exp: {new Date(offer.expiresAt).toLocaleDateString()}
                                                                                                                 </span>
                                                                                                             )}
                                                                                                         </div>
-                                                                                                        <h4 className="font-black text-gray-900 text-base sm:text-xl mt-2 tracking-tight">{offer.code}</h4>
-                                                                                                        <p className="text-xs sm:text-sm font-bold text-orange-600 mt-0.5">
+                                                                                                        <h4 className="font-black text-gray-900 dark:text-white text-base sm:text-xl mt-2 tracking-tight">{offer.code}</h4>
+                                                                                                        <p className="text-xs sm:text-sm font-bold text-orange-600 dark:text-[#ff7844] mt-0.5">
                                                                                                             {offer.type === 'Percentage' ? `${offer.discountValue}% OFF Total Bill` :
                                                                                                                 offer.type === 'Fixed Amount' ? `₹${offer.discountValue.toFixed(2)} Flat Discount` :
                                                                                                                     'FREE SHIPPING ON ORDER'}
                                                                                                         </p>
                                                                                                         {offer.minSpend > 0 && (
-                                                                                                            <p className="text-[11px] sm:text-xs text-gray-600 mt-0.5 font-medium">Valid on orders above ₹{offer.minSpend}.</p>
+                                                                                                            <p className="text-[11px] sm:text-xs text-gray-600 dark:text-slate-400 mt-0.5 font-medium">Valid on orders above ₹{offer.minSpend}.</p>
                                                                                                         )}
                                                                                                     </div>
-                                                                                                    <div className="flex justify-between items-center pt-2.5 border-t border-orange-100 text-xs gap-2">
-                                                                                                        <span className="font-extrabold text-orange-950 font-mono tracking-wider bg-orange-100/80 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-lg text-xs sm:text-sm border border-orange-200">
+                                                                                                    <div className="flex justify-between items-center pt-2.5 border-t border-orange-100 dark:border-slate-800 text-xs gap-2">
+                                                                                                        <span className="font-extrabold text-orange-950 dark:text-orange-300 font-mono tracking-wider bg-orange-100/80 dark:bg-orange-950/60 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-lg text-xs sm:text-sm border border-orange-200 dark:border-orange-800/60">
                                                                                                             {offer.code}
                                                                                                         </span>
                                                                                                         <button
                                                                                                             onClick={() => { navigator.clipboard.writeText(offer.code); toast.success(`Coupon code ${offer.code} copied!`); }}
-                                                                                                            className="text-[11px] sm:text-xs font-bold bg-white hover:bg-orange-50 text-orange-600 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-orange-200 transition-colors shadow-2xs cursor-pointer shrink-0"
+                                                                                                            className="text-[11px] sm:text-xs font-bold bg-white dark:bg-[#131d33] hover:bg-orange-50 dark:hover:bg-orange-950/50 text-orange-600 dark:text-orange-400 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-orange-200 dark:border-orange-800/60 transition-colors shadow-2xs cursor-pointer shrink-0"
                                                                                                         >
                                                                                                             Copy Code
                                                                                                         </button>
@@ -2110,20 +2110,20 @@ return (
                                                                             {/* Tab: Feedback & Inquiries */}
                                                                             {activeTab === 'feedback' && (
                                                                                 <div className="space-y-4 sm:space-y-6">
-                                                                                    <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-4 sm:space-y-6">
+                                                                                    <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4 sm:space-y-6 transition-colors">
                                                                                         <div>
-                                                                                            <h3 className="text-lg sm:text-xl font-bold text-gray-900 font-sans">Feedback & Inquiries</h3>
-                                                                                            <p className="text-gray-500 text-[11px] sm:text-xs mt-0.5">Submit inquiries, complaints, or restaurant feedback directly to administration & branch managers</p>
+                                                                                            <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-sans">Feedback & Inquiries</h3>
+                                                                                            <p className="text-gray-500 dark:text-slate-400 text-[11px] sm:text-xs mt-0.5">Submit inquiries, complaints, or restaurant feedback directly to administration & branch managers</p>
                                                                                         </div>
 
                                                                                         <form onSubmit={handleSubmitFeedback} className="space-y-3 sm:space-y-4 min-w-0 pr-0.5 flex-1">
                                                                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                                                                                 <div className="space-y-1 min-w-0 flex-1">
-                                                                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Submission Type</label>
+                                                                                                    <label className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Submission Type</label>
                                                                                                     <select
                                                                                                         value={feedbackType}
                                                                                                         onChange={(e) => setFeedbackType(e.target.value)}
-                                                                                                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
+                                                                                                        className="w-full bg-gray-50 dark:bg-[#0a0f1d] border border-gray-100 dark:border-slate-700 text-gray-900 dark:text-white rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
                                                                                                     >
                                                                                                         <option value="Feedback">General Feedback & Reviews</option>
                                                                                                         <option value="Complaint">Complaint / Bug Report</option>
@@ -2132,11 +2132,11 @@ return (
                                                                                                     </select>
                                                                                                 </div>
                                                                                                 <div className="space-y-1 min-w-0 flex-1">
-                                                                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Restaurant / Outlet (Optional)</label>
+                                                                                                    <label className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Restaurant / Outlet (Optional)</label>
                                                                                                     <select
                                                                                                         value={feedbackRestaurantId}
                                                                                                         onChange={(e) => setFeedbackRestaurantId(e.target.value)}
-                                                                                                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
+                                                                                                        className="w-full bg-gray-50 dark:bg-[#0a0f1d] border border-gray-100 dark:border-slate-700 text-gray-900 dark:text-white rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
                                                                                                     >
                                                                                                         <option value="">General / All Outlets</option>
                                                                                                         {registeredRestaurants.map(rest => (
@@ -2145,24 +2145,24 @@ return (
                                                                                                     </select>
                                                                                                 </div>
                                                                                                 <div className="space-y-1 min-w-0 flex-1">
-                                                                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Subject Summary</label>
+                                                                                                    <label className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Subject Summary</label>
                                                                                                     <input
                                                                                                         type="text"
                                                                                                         placeholder="E.g. Food quality, delivery delay..."
                                                                                                         value={feedbackSubject}
                                                                                                         onChange={(e) => setFeedbackSubject(e.target.value)}
-                                                                                                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
+                                                                                                        className="w-full bg-gray-50 dark:bg-[#0a0f1d] border border-gray-100 dark:border-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs focus:outline-none focus:border-orange-500"
                                                                                                     />
                                                                                                 </div>
                                                                                             </div>
                                                                                             <div className="space-y-1 min-w-0 flex-1">
-                                                                                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Message Details</label>
+                                                                                                <label className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider block">Message Details</label>
                                                                                                 <textarea
                                                                                                     rows={3}
                                                                                                     placeholder="Write your review, support question, or complaint detail here..."
                                                                                                     value={feedbackMessage}
                                                                                                     onChange={(e) => setFeedbackMessage(e.target.value)}
-                                                                                                    className="w-full bg-gray-50 border border-gray-100 rounded-xl p-3 text-xs focus:outline-none focus:border-orange-500 resize-none"
+                                                                                                    className="w-full bg-gray-50 dark:bg-[#0a0f1d] border border-gray-100 dark:border-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 rounded-xl p-3 text-xs focus:outline-none focus:border-orange-500 resize-none"
                                                                                                 />
                                                                                             </div>
                                                                                             <button
@@ -2176,29 +2176,29 @@ return (
                                                                                     </div>
 
                                                                                     {/* My Submitted Tickets */}
-                                                                                    <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 space-y-3">
-                                                                                        <h4 className="text-sm sm:text-base font-bold text-gray-900">My Submitted Tickets & Inquiries</h4>
+                                                                                    <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 dark:border-slate-800 space-y-3 transition-colors">
+                                                                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">My Submitted Tickets & Inquiries</h4>
                                                                                         {loadingInquiries ? (
-                                                                                            <p className="text-xs text-gray-400 py-3">Loading tickets...</p>
+                                                                                            <p className="text-xs text-gray-400 dark:text-slate-400 py-3">Loading tickets...</p>
                                                                                         ) : myInquiries.length === 0 ? (
-                                                                                            <p className="text-xs text-gray-400 py-3">No tickets submitted yet.</p>
+                                                                                            <p className="text-xs text-gray-400 dark:text-slate-400 py-3">No tickets submitted yet.</p>
                                                                                         ) : (
                                                                                             <div className="space-y-2.5">
                                                                                                 {myInquiries.map((inq) => (
-                                                                                                    <div key={inq._id} className="p-3 rounded-xl border border-gray-100 bg-gray-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                                                                    <div key={inq._id} className="p-3 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/60 dark:bg-[#0a0f1d] flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors">
                                                                                                         <div className="min-w-0">
                                                                                                             <div className="flex items-center gap-2 flex-wrap">
-                                                                                                                <span className="font-bold text-xs text-gray-900">{inq.subject}</span>
+                                                                                                                <span className="font-bold text-xs text-gray-900 dark:text-white">{inq.subject}</span>
                                                                                                                 {inq.restaurantName && inq.restaurantName !== 'General' && (
-                                                                                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">{inq.restaurantName}</span>
+                                                                                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400">{inq.restaurantName}</span>
                                                                                                                 )}
                                                                                                             </div>
-                                                                                                            <p className="text-xs text-gray-600 mt-0.5">{inq.message}</p>
-                                                                                                            <p className="text-[10px] text-gray-400 mt-1">{new Date(inq.createdAt).toLocaleString()}</p>
+                                                                                                            <p className="text-xs text-gray-600 dark:text-slate-300 mt-0.5">{inq.message}</p>
+                                                                                                            <p className="text-[10px] text-gray-400 dark:text-slate-400 mt-1">{new Date(inq.createdAt).toLocaleString()}</p>
                                                                                                         </div>
-                                                                                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 self-start sm:self-center ${inq.status === 'Resolved' ? 'bg-emerald-100 text-emerald-700' :
-                                                                                                            inq.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
-                                                                                                                'bg-blue-100 text-blue-700'
+                                                                                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 self-start sm:self-center border ${inq.status === 'Resolved' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60' :
+                                                                                                            inq.status === 'In Progress' ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60' :
+                                                                                                                'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200/60 dark:border-blue-800/60'
                                                                                                             }`}>
                                                                                                             {inq.status || 'New'}
                                                                                                         </span>
@@ -2214,15 +2214,15 @@ return (
                                                                             {activeTab === 'reviews' && (
                                                                                 <div className="space-y-4 sm:space-y-6">
                                                                                     {/* Review Submission Card */}
-                                                                                    <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-4 sm:space-y-6">
-                                                                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                                                                                    <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4 sm:space-y-6 transition-colors">
+                                                                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-slate-800 pb-3">
                                                                                             <div>
-                                                                                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-orange-50 text-[#FF5A1F] text-[9px] sm:text-[10px] font-black uppercase tracking-wider mb-1">
+                                                                                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-[#FF5A1F] dark:text-[#ff7844] text-[9px] sm:text-[10px] font-black uppercase tracking-wider mb-1">
                                                                                                     <Sparkles size={11} />
                                                                                                     <span>Landing Page Testimonials</span>
                                                                                                 </div>
-                                                                                                <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight font-sans">Share Your FoodNest Story</h3>
-                                                                                                <p className="text-gray-500 text-[11px] sm:text-xs mt-0.5">
+                                                                                                <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight font-sans">Share Your FoodNest Story</h3>
+                                                                                                <p className="text-gray-500 dark:text-slate-400 text-[11px] sm:text-xs mt-0.5">
                                                                                                     Submitted reviews are verified by our team and featured under <strong>"What Our Customers Say"</strong> once approved!
                                                                                                 </p>
                                                                                             </div>
@@ -2240,10 +2240,10 @@ return (
                                                                                             {/* Star Rating Picker */}
                                                                                             <div className="space-y-1.5">
                                                                                                 <div className="flex items-center justify-between">
-                                                                                                    <label className="text-[10px] sm:text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
+                                                                                                    <label className="text-[10px] sm:text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider block">
                                                                                                         Your Overall Rating
                                                                                                     </label>
-                                                                                                    <span className="text-[11px] sm:text-xs font-black text-amber-950 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
+                                                                                                    <span className="text-[11px] sm:text-xs font-black text-amber-950 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 px-2 py-0.5 rounded-full">
                                                                                                         {reviewRating === 5 ? '5.0 ★ Exceptional!' : reviewRating === 4 ? '4.0 ★ Great!' : reviewRating === 3 ? '3.0 ★ Good' : reviewRating === 2 ? '2.0 ★ Fair' : '1.0 ★ Poor'}
                                                                                                     </span>
                                                                                                 </div>
@@ -2258,7 +2258,7 @@ return (
                                                                                                         >
                                                                                                             <Star
                                                                                                                 size={24}
-                                                                                                                className={reviewRating >= star ? 'fill-amber-400 text-amber-400' : 'text-gray-200'}
+                                                                                                                className={reviewRating >= star ? 'fill-amber-400 text-amber-400' : 'text-gray-200 dark:text-slate-700'}
                                                                                                             />
                                                                                                         </button>
                                                                                                     ))}
@@ -2267,7 +2267,7 @@ return (
 
                                                                                             {/* Review Text Area */}
                                                                                             <div>
-                                                                                                <label className="text-[10px] sm:text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                                                                                                <label className="text-[10px] sm:text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
                                                                                                     Your Review / Feedback
                                                                                                 </label>
                                                                                                 <textarea
@@ -2276,13 +2276,13 @@ return (
                                                                                                     onChange={(e) => setReviewText(e.target.value)}
                                                                                                     placeholder="Write your experience... What dishes did you love? How was the service?"
                                                                                                     required
-                                                                                                    className="w-full bg-gray-50 border border-gray-200 focus:border-[#FF5A1F] focus:bg-white rounded-xl p-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all resize-none"
+                                                                                                    className="w-full bg-gray-50 dark:bg-[#0a0f1d] border border-gray-200 dark:border-slate-700 focus:border-[#FF5A1F] dark:focus:border-[#FF5A1F] focus:bg-white dark:focus:bg-[#0f172a] rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all resize-none"
                                                                                                 />
                                                                                             </div>
 
                                                                                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 pt-1">
-                                                                                                <p className="text-[10px] sm:text-[11px] text-slate-400">
-                                                                                                    Posting as <strong>{user?.name || 'Customer'}</strong>
+                                                                                                <p className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-400">
+                                                                                                    Posting as <strong className="text-slate-700 dark:text-slate-200">{user?.name || 'Customer'}</strong>
                                                                                                 </p>
                                                                                                 <button
                                                                                                     type="submit"
@@ -2303,19 +2303,19 @@ return (
                                                                                     </div>
 
                                                                                     {/* My Previously Submitted Reviews */}
-                                                                                    <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-3 sm:space-y-4">
-                                                                                        <h4 className="text-sm sm:text-base font-bold text-gray-900">Your Submitted Reviews ({myReviews.length})</h4>
+                                                                                    <div className="bg-white dark:bg-[#0f172a] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 dark:border-slate-800 space-y-3 sm:space-y-4 transition-colors">
+                                                                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">Your Submitted Reviews ({myReviews.length})</h4>
                                                                                         {loadingMyReviews ? (
-                                                                                            <div className="py-6 text-center text-xs text-slate-400">Loading your reviews...</div>
+                                                                                            <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">Loading your reviews...</div>
                                                                                         ) : myReviews.length === 0 ? (
-                                                                                            <div className="py-6 text-center bg-slate-50 rounded-xl sm:rounded-2xl border border-dashed border-slate-200 p-4">
-                                                                                                <p className="text-xs text-slate-500 font-medium">You haven't posted any reviews yet.</p>
-                                                                                                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Submit your first review above and see it featured live on the front page!</p>
+                                                                                            <div className="py-6 text-center bg-slate-50 dark:bg-[#0a0f1d] rounded-xl sm:rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-4">
+                                                                                                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">You haven't posted any reviews yet.</p>
+                                                                                                <p className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Submit your first review above and see it featured live on the front page!</p>
                                                                                             </div>
                                                                                         ) : (
                                                                                             <div className="space-y-2.5">
                                                                                                 {myReviews.map((rev) => (
-                                                                                                    <div key={rev._id} className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 border border-slate-100 flex items-start sm:items-center justify-between gap-3">
+                                                                                                    <div key={rev._id} className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 dark:bg-[#0a0f1d] border border-slate-100 dark:border-slate-800 flex items-start sm:items-center justify-between gap-3 transition-colors">
                                                                                                         <div className="space-y-1 flex-1 min-w-0">
                                                                                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                                                                                 <div className="flex items-center gap-0.5 text-amber-400">
@@ -2323,26 +2323,26 @@ return (
                                                                                                                         <Star key={i} size={11} className="fill-amber-400" />
                                                                                                                     ))}
                                                                                                                 </div>
-                                                                                                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                                                                                                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
                                                                                                                     rev.status === 'Approved'
-                                                                                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                                                                                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60'
                                                                                                                         : rev.status === 'Rejected'
-                                                                                                                            ? 'bg-rose-100 text-rose-800'
-                                                                                                                            : 'bg-amber-100 text-amber-800'
+                                                                                                                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200/60 dark:border-rose-800/60'
+                                                                                                                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60'
                                                                                                                 }`}>
                                                                                                                     {rev.status === 'Approved' ? 'Approved (Live)' : rev.status === 'Rejected' ? 'Rejected' : 'Pending Approval'}
                                                                                                                 </span>
-                                                                                                                <span className="text-[9px] text-slate-400">
+                                                                                                                <span className="text-[9px] text-slate-400 dark:text-slate-400">
                                                                                                                     {new Date(rev.createdAt).toLocaleDateString()}
                                                                                                                 </span>
                                                                                                             </div>
-                                                                                                            <p className="text-xs sm:text-sm text-slate-700 font-medium italic break-words">
+                                                                                                            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 font-medium italic break-words mt-1">
                                                                                                                 "{rev.reviewText}"
                                                                                                             </p>
                                                                                                         </div>
                                                                                                         <button
                                                                                                             onClick={() => handleDeleteCustomerReview(rev._id)}
-                                                                                                            className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                                                                                                            className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer shrink-0"
                                                                                                             title="Delete Review"
                                                                                                         >
                                                                                                             <Trash2 size={15} />

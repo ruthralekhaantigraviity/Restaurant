@@ -638,12 +638,12 @@ export default function Explore() {
   });
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-white text-slate-800 font-sans selection:bg-[#FF5A1F] selection:text-white">
+    <div ref={containerRef} className="min-h-screen bg-white dark:bg-[#070b14] text-slate-800 dark:text-slate-100 font-sans selection:bg-[#FF5A1F] selection:text-white transition-colors duration-200">
 
       {/* ======================================================================= */}
       {/* 1. NAVBAR (RESPONSIVE FOR MOBILE APPS & TABLETS)                        */}
       {/* ======================================================================= */}
-      <nav className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] ${isNative ? 'pt-8' : 'pt-[env(safe-area-inset-top,0px)]'}`}>
+      <nav className={`sticky top-0 z-50 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 ${isNative ? 'pt-8' : 'pt-[env(safe-area-inset-top,0px)]'}`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[76px] flex items-center justify-between gap-2 sm:gap-4">
 
           {/* Logo with Utensil Icon & Tagline */}
@@ -652,7 +652,7 @@ export default function Explore() {
               <UtensilsCrossed size={18} className="sm:w-[22px] sm:h-[22px] stroke-[2.2]" />
             </div>
             <div className="flex flex-col text-left">
-              <span className="text-lg sm:text-[22px] font-black tracking-tight text-slate-900 leading-none">
+              <span className="text-lg sm:text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-none">
                 Food<span className="text-[#FF5A1F]">Nest</span>
               </span>
               <span className="hidden xs:inline text-[9px] sm:text-[10px] font-medium text-slate-400 mt-0.5 sm:mt-1">
@@ -667,7 +667,6 @@ export default function Explore() {
               { id: 'home', label: 'Home', targetId: 'home' },
               { id: 'restaurants', label: 'Restaurants', targetId: 'featured-restaurants' },
               { id: 'menu', label: 'Menu', targetId: 'popular-dishes' },
-              { id: 'offers', label: 'Offers', targetId: 'offers' },
               { id: 'about', label: 'About Us', targetId: 'how-it-works' },
             ].map((item) => {
               const isActive = activeNav === item.id;
@@ -677,7 +676,7 @@ export default function Explore() {
                   onClick={() => handleNavClick(item.id, item.targetId)}
                   className={`relative py-1.5 font-semibold transition-colors duration-200 cursor-pointer select-none ${isActive
                     ? 'text-[#FF5A1F]'
-                    : 'text-slate-600 hover:text-[#FF5A1F]'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F]'
                     }`}
                 >
                   <span>{item.label}</span>
@@ -699,7 +698,7 @@ export default function Explore() {
               disabled={isDetectingLocation}
               className={`hidden sm:flex items-center gap-1.5 text-xs font-bold transition-all px-2.5 py-1.5 rounded-xl border cursor-pointer ${isDetectingLocation
                 ? 'bg-orange-50 text-[#FF5A1F] border-orange-200 animate-pulse'
-                : 'text-slate-700 hover:text-[#FF5A1F] hover:bg-orange-50/60 border-slate-200/80 hover:border-orange-200 shadow-xs'
+                : 'text-slate-700 dark:text-slate-200 hover:text-[#FF5A1F] hover:bg-orange-50/60 dark:hover:bg-slate-800 border-slate-200/80 dark:border-slate-700 hover:border-orange-200 shadow-xs'
                 }`}
               title="Click to detect your current location via GPS"
               aria-label="Detect GPS Location"
@@ -719,7 +718,7 @@ export default function Explore() {
                   setTimeout(() => searchInputRef.current?.focus(), 100);
                 }
               }}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${isSearchOpen ? 'bg-orange-50 text-[#FF5A1F]' : 'text-slate-600 hover:bg-slate-100 hover:text-[#FF5A1F]'
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${isSearchOpen ? 'bg-orange-50 text-[#FF5A1F]' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#FF5A1F]'
                 }`}
               aria-label="Search"
               title="Search menu and restaurants"
@@ -730,7 +729,7 @@ export default function Explore() {
             {/* Cart Icon with Live Badge Counter */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-[#FF5A1F] transition-colors cursor-pointer"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors cursor-pointer"
               aria-label="Shopping Cart"
               title="View your cart"
             >
@@ -824,21 +823,21 @@ export default function Explore() {
         </div>
 
         {/* Mobile GPS Location Strip (Shown on mobile screens right under top bar) */}
-        <div className="sm:hidden px-3.5 py-2.5 bg-gradient-to-r from-orange-50 via-amber-50/50 to-orange-50 border-t border-orange-100 flex items-center justify-between text-xs select-none">
+        <div className="sm:hidden px-3.5 py-2.5 bg-gradient-to-r from-orange-50 via-amber-50/50 to-orange-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 border-t border-orange-100 dark:border-slate-800 flex items-center justify-between text-xs select-none transition-colors duration-200">
           <button
             type="button"
             onClick={handleGetLocation}
             disabled={isDetectingLocation}
-            className="flex items-center gap-2 text-slate-800 truncate text-left flex-1 min-w-0 cursor-pointer active:opacity-75 touch-manipulation"
+            className="flex items-center gap-2 text-slate-800 dark:text-slate-200 truncate text-left flex-1 min-w-0 cursor-pointer active:opacity-75 touch-manipulation"
           >
-            <div className="w-6 h-6 rounded-full bg-orange-100 text-[#FF5A1F] flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#FF5A1F] flex items-center justify-center shrink-0 shadow-xs">
               <MapPin size={13} className={isDetectingLocation ? 'animate-bounce' : ''} />
             </div>
             <div className="truncate">
-              <p className="truncate font-bold text-[12px] text-slate-900 leading-tight">
+              <p className="truncate font-bold text-[12px] text-slate-900 dark:text-white leading-tight">
                 {location || 'Detect Your Location'}
               </p>
-              <p className="text-[10px] text-slate-500 font-medium truncate">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">
                 {location ? 'Tap to refresh GPS' : 'Connect GPS to find nearby restaurants'}
               </p>
             </div>
@@ -923,11 +922,11 @@ export default function Explore() {
       {/* ======================================================================= */}
       {/* 2. HERO SECTION (RESPONSIVE SEAMLESS FOOD COMPOSITION)                  */}
       {/* ======================================================================= */}
-      <section id="home" className="relative w-full overflow-hidden bg-[#FAF6F0]">
+      <section id="home" className="relative w-full overflow-hidden bg-[#FAF6F0] dark:bg-[#070b14] transition-colors duration-200">
 
         {/* Soft Organic Background Glow (Top Left) */}
-        <div className="absolute top-0 left-0 w-64 sm:w-96 h-64 sm:h-96 bg-gradient-to-br from-amber-100/60 via-orange-100/30 to-transparent rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 left-1/4 w-80 h-80 bg-orange-50/50 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-0 w-64 sm:w-96 h-64 sm:h-96 bg-gradient-to-br from-amber-100/60 via-orange-100/30 to-transparent dark:from-orange-950/20 dark:via-amber-950/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/2 left-1/4 w-80 h-80 bg-orange-50/50 dark:bg-orange-950/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Food Scene - Ambient Seamless Background on Mobile, Split Right on Desktop */}
         <div className="absolute right-0 top-0 bottom-0 w-full lg:w-[58%] xl:w-[54%] h-full pointer-events-none select-none z-0">
@@ -945,15 +944,15 @@ export default function Explore() {
           />
 
           {/* Multi-layered Feathering & Seamless Atmosphere Gradients */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#FAF6F0]/80 via-transparent to-[#FAF6F0] lg:hidden pointer-events-none" />
-          <div className="absolute inset-y-0 left-0 w-full sm:w-60 lg:w-72 bg-gradient-to-r from-[#FAF6F0] via-[#FAF6F0]/90 lg:via-[#FAF6F0]/80 to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 top-0 h-16 sm:h-24 bg-gradient-to-b from-[#FAF6F0] via-[#FAF6F0]/60 to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 bottom-0 h-16 sm:h-24 bg-gradient-to-t from-[#FAF6F0] via-[#FAF6F0]/70 to-transparent pointer-events-none" />
-          <div className="absolute inset-y-0 right-0 w-16 sm:w-28 bg-gradient-to-l from-[#FAF6F0]/40 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#FAF6F0]/80 via-transparent to-[#FAF6F0] dark:from-[#070b14]/80 dark:to-[#070b14] lg:hidden pointer-events-none" />
+          <div className="absolute inset-y-0 left-0 w-full sm:w-60 lg:w-72 bg-gradient-to-r from-[#FAF6F0] via-[#FAF6F0]/90 lg:via-[#FAF6F0]/80 to-transparent dark:from-[#070b14] dark:via-[#070b14]/90 lg:dark:via-[#070b14]/80 pointer-events-none" />
+          <div className="absolute inset-x-0 top-0 h-16 sm:h-24 bg-gradient-to-b from-[#FAF6F0] via-[#FAF6F0]/60 to-transparent dark:from-[#070b14] dark:via-[#070b14]/60 pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-16 sm:h-24 bg-gradient-to-t from-[#FAF6F0] via-[#FAF6F0]/70 to-transparent dark:from-[#070b14] dark:via-[#070b14]/70 pointer-events-none" />
+          <div className="absolute inset-y-0 right-0 w-16 sm:w-28 bg-gradient-to-l from-[#FAF6F0]/40 to-transparent dark:from-[#070b14]/40 pointer-events-none" />
 
           {/* Handwritten "Hot & Fresh Always!" Callout with Arrow */}
-          <div className="absolute top-3 right-3 sm:top-8 sm:right-10 z-20 flex flex-col items-end pointer-events-none select-none bg-white/75 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl border border-amber-900/10 shadow-xs">
-            <span className="font-serif italic font-black text-[#78350F] text-[10px] sm:text-base tracking-tight drop-shadow-xs">
+          <div className="absolute top-3 right-3 sm:top-8 sm:right-10 z-20 flex flex-col items-end pointer-events-none select-none bg-white/75 dark:bg-[#0d1527]/90 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl border border-amber-900/10 dark:border-amber-500/20 shadow-xs">
+            <span className="font-serif italic font-black text-[#78350F] dark:text-[#FBBF24] text-[10px] sm:text-base tracking-tight drop-shadow-xs">
               Hot &amp; Fresh<br />Always! ↝
             </span>
           </div>
@@ -967,31 +966,31 @@ export default function Explore() {
             <div className="lg:col-span-7 flex flex-col items-start text-left space-y-3.5 sm:space-y-5 lg:pr-6">
 
               {/* Fresh & Tasty Tag */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-emerald-700 text-[11px] sm:text-xs font-bold">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 text-[11px] sm:text-xs font-bold">
                 <span className="text-xs sm:text-sm">🌿</span>
                 <span>Fresh &amp; Tasty Food</span>
               </div>
 
               {/* Main Headline */}
-              <h1 className="text-2xl xs:text-3xl sm:text-4xl lg:text-[52px] font-black text-slate-900 tracking-tight leading-[1.18]">
+              <h1 className="text-2xl xs:text-3xl sm:text-4xl lg:text-[52px] font-black text-slate-900 dark:text-white tracking-tight leading-[1.18]">
                 Delicious Food<br />
                 Delivered to <span className="text-[#FF5A1F]">Your Door</span>
               </h1>
 
               {/* Subtitle */}
-              <p className="text-xs sm:text-base text-slate-600 font-medium max-w-lg leading-relaxed">
+              <p className="text-xs sm:text-base text-slate-600 dark:text-slate-300 font-medium max-w-lg leading-relaxed">
                 Explore your favourite restaurants, order online and get fresh, hot and delicious food delivered at your doorstep.
               </p>
 
               {/* Location / Search Box Card */}
-              <div className="w-full max-w-lg bg-white p-1.5 sm:p-2 rounded-2xl shadow-md sm:shadow-lg shadow-slate-200/60 border border-slate-100 flex items-center gap-1 sm:gap-2">
+              <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] p-1.5 sm:p-2 rounded-2xl shadow-md sm:shadow-lg shadow-slate-200/60 dark:shadow-none border border-slate-100 dark:border-slate-800 flex items-center gap-1 sm:gap-2 transition-colors">
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-1 px-2 sm:px-3 py-1 min-w-0">
                   <button
                     type="button"
                     onClick={handleGetLocation}
                     disabled={isDetectingLocation}
                     title="Detect current location via GPS"
-                    className="p-1 rounded-lg hover:bg-orange-50 text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
+                    className="p-1 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
                   >
                     <MapPin size={16} className={isDetectingLocation ? 'animate-bounce' : ''} />
                   </button>
@@ -1000,7 +999,7 @@ export default function Explore() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={location ? `In ${location}...` : "Enter delivery location..."}
-                    className="w-full text-xs sm:text-sm font-medium text-slate-700 placeholder-slate-400 bg-transparent focus:outline-none min-w-0"
+                    className="w-full text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 bg-transparent focus:outline-none min-w-0"
                   />
                   <button
                     type="button"
@@ -1024,34 +1023,34 @@ export default function Explore() {
               <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full max-w-lg pt-1">
 
                 {/* Fast Delivery */}
-                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 shadow-xs min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-100 text-[#FF5A1F] flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-xs min-w-0 transition-colors">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#FF5A1F] flex items-center justify-center shrink-0">
                     <Clock size={15} />
                   </div>
                   <div className="flex flex-col text-left min-w-0">
-                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 leading-tight truncate">Fast Delivery</span>
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">Fast Delivery</span>
                     <span className="text-[8px] sm:text-[10px] text-slate-400 font-medium truncate">In time delivery</span>
                   </div>
                 </div>
 
                 {/* Safe & Secure */}
-                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 shadow-xs min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-xs min-w-0 transition-colors">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <ShieldCheck size={15} />
                   </div>
                   <div className="flex flex-col text-left min-w-0">
-                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 leading-tight truncate">Safe &amp; Secure</span>
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">Safe &amp; Secure</span>
                     <span className="text-[8px] sm:text-[10px] text-slate-400 font-medium truncate">Secure payments</span>
                   </div>
                 </div>
 
                 {/* Great Offers */}
-                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 shadow-xs min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xs p-2 sm:p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-xs min-w-0 transition-colors">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <Tag size={15} />
                   </div>
                   <div className="flex flex-col text-left min-w-0">
-                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 leading-tight truncate">Great Offers</span>
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">Great Offers</span>
                     <span className="text-[8px] sm:text-[10px] text-slate-400 font-medium truncate">Save more</span>
                   </div>
                 </div>
@@ -1537,9 +1536,9 @@ export default function Explore() {
       {/* ======================================================================= */}
       {/* 6. PROMOTIONAL BANNER (DYNAMIC OFFER / VOUCHER CARDS SLIDE)               */}
       {/* ======================================================================= */}
-      <section id="offers" className="py-2.5 sm:py-4 bg-white">
+      <section id="offers" className="py-2.5 sm:py-4 bg-white dark:bg-[#070b14] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="relative rounded-2xl bg-gradient-to-br from-[#FFF5ED] via-[#FFF9F3] to-[#FFF5ED] border border-orange-200/60 p-4 sm:p-5 lg:p-6 shadow-xs overflow-hidden">
+          <div className="relative rounded-2xl bg-gradient-to-br from-[#FFF5ED] via-[#FFF9F3] to-[#FFF5ED] dark:from-[#0f172a] dark:via-[#131d33] dark:to-[#0f172a] border border-orange-200/60 dark:border-slate-800 p-4 sm:p-5 lg:p-6 shadow-xs overflow-hidden transition-colors duration-200">
 
             {/* Offer Slide Navigation Buttons (when multiple offers exist) */}
             {offersList.length > 1 && (
@@ -1547,7 +1546,7 @@ export default function Explore() {
                 <button
                   type="button"
                   onClick={handlePrevOffer}
-                  className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-md flex items-center justify-center z-20 transition-all active:scale-95 cursor-pointer border border-orange-200"
+                  className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-md flex items-center justify-center z-20 transition-all active:scale-95 cursor-pointer border border-orange-200 dark:border-slate-700"
                   title="Previous Offer"
                 >
                   <ChevronLeft size={16} />
@@ -1555,7 +1554,7 @@ export default function Explore() {
                 <button
                   type="button"
                   onClick={handleNextOffer}
-                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-md flex items-center justify-center z-20 transition-all active:scale-95 cursor-pointer border border-orange-200"
+                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-md flex items-center justify-center z-20 transition-all active:scale-95 cursor-pointer border border-orange-200 dark:border-slate-700"
                   title="Next Offer"
                 >
                   <ChevronRight size={16} />
@@ -1567,12 +1566,12 @@ export default function Explore() {
 
               {/* Left Column: Heading, Discount & Coupon */}
               <div className="lg:col-span-5 text-center lg:text-left flex flex-col items-center lg:items-start space-y-1.5 sm:space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-orange-200 text-orange-700 text-[11px] font-bold shadow-xs">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-orange-200 dark:border-orange-800/60 text-orange-700 dark:text-orange-400 text-[11px] font-bold shadow-xs">
                   <span>🌿</span>
                   <span>{activeOffer?.title || 'Special Offer'} {offersList.length > 1 ? `(${currentOfferIndex + 1} of ${offersList.length})` : ''}</span>
                 </div>
 
-                <h3 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+                <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                   {activeOffer ? (
                     activeOffer.type === 'Percentage' ? `Flat ${activeOffer.discountValue}% OFF` :
                       activeOffer.type === 'Fixed Amount' ? `Flat ₹${activeOffer.discountValue} OFF` :
@@ -1580,7 +1579,7 @@ export default function Explore() {
                   ) : (
                     'Special Partner Offers'
                   )}<br />
-                  <span className="text-slate-500 font-semibold text-xs sm:text-base">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs sm:text-base">
                     {activeOffer?.description || (activeOffer?.minSpend > 0 ? `on orders above ₹${activeOffer.minSpend}` : 'available on your next order')}
                   </span>
                 </h3>
@@ -1590,11 +1589,11 @@ export default function Explore() {
                   <div className="pt-0.5">
                     <div
                       onClick={() => handleCopyCoupon(activeOffer.code)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-dashed border-[#FF5A1F] text-[#FF5A1F] font-mono font-bold text-xs shadow-xs cursor-pointer hover:bg-orange-50/50 transition-colors group"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-dashed border-[#FF5A1F] text-[#FF5A1F] font-mono font-bold text-xs shadow-xs cursor-pointer hover:bg-orange-50/50 dark:hover:bg-orange-950/40 transition-colors group"
                       title="Click to copy coupon code"
                     >
                       <span>Use Code:</span>
-                      <span className="text-slate-900 tracking-wider font-black">{activeOffer.code}</span>
+                      <span className="text-slate-900 dark:text-white tracking-wider font-black">{activeOffer.code}</span>
                       <Copy size={12} className="text-[#FF5A1F] group-hover:scale-110 transition-transform" />
                       {copiedCoupon && <span className="text-[10px] text-emerald-600 font-bold ml-1">Copied!</span>}
                     </div>
@@ -1604,7 +1603,7 @@ export default function Explore() {
 
               {/* Center Column: Promo Badge Visual */}
               <div className="lg:col-span-3 flex items-center justify-center py-1 lg:py-0">
-                <div className="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-full overflow-hidden shadow-md border-3 border-white shrink-0 bg-gradient-to-tr from-[#FF5A1F] to-[#FF8A00] flex flex-col items-center justify-center text-white p-2 text-center transition-all duration-300">
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-full overflow-hidden shadow-md border-3 border-white dark:border-slate-800 shrink-0 bg-gradient-to-tr from-[#FF5A1F] to-[#FF8A00] flex flex-col items-center justify-center text-white p-2 text-center transition-all duration-300">
                   <Sparkles size={20} className="text-amber-200 animate-pulse mb-0.5" />
                   <span className="text-base sm:text-lg font-black tracking-tight leading-tight">
                     {activeOffer?.discountValue ? (
@@ -1621,34 +1620,34 @@ export default function Explore() {
               <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2 w-full">
 
                 {/* Free Delivery */}
-                <div className="flex items-center gap-3 bg-white p-2.5 sm:p-3 rounded-xl border border-orange-100/80 shadow-xs text-left">
+                <div className="flex items-center gap-3 bg-white dark:bg-[#0a0f1d] p-2.5 sm:p-3 rounded-xl border border-orange-100/80 dark:border-slate-800 shadow-xs text-left transition-colors">
                   <div className="w-8 h-8 rounded-lg bg-[#FF5A1F] text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Truck size={14} />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">Free Delivery</span>
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Free Delivery</span>
                     <span className="text-[11px] text-slate-400 font-medium leading-tight truncate mt-0.5">on orders above ₹199</span>
                   </div>
                 </div>
 
                 {/* Exclusive Deals */}
-                <div className="flex items-center gap-3 bg-white p-2.5 sm:p-3 rounded-xl border border-orange-100/80 shadow-xs text-left">
+                <div className="flex items-center gap-3 bg-white dark:bg-[#0a0f1d] p-2.5 sm:p-3 rounded-xl border border-orange-100/80 dark:border-slate-800 shadow-xs text-left transition-colors">
                   <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Sparkles size={14} />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">Exclusive Deals</span>
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Exclusive Deals</span>
                     <span className="text-[11px] text-slate-400 font-medium leading-tight truncate mt-0.5">multiple offers available</span>
                   </div>
                 </div>
 
                 {/* Easy Payments */}
-                <div className="flex items-center gap-3 bg-white p-2.5 sm:p-3 rounded-xl border border-orange-100/80 shadow-xs text-left">
+                <div className="flex items-center gap-3 bg-white dark:bg-[#0a0f1d] p-2.5 sm:p-3 rounded-xl border border-orange-100/80 dark:border-slate-800 shadow-xs text-left transition-colors">
                   <div className="w-8 h-8 rounded-lg bg-[#10B981] text-white flex items-center justify-center shrink-0 shadow-xs">
                     <CreditCard size={14} />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">Easy Payments</span>
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Easy Payments</span>
                     <span className="text-[11px] text-slate-400 font-medium leading-tight truncate mt-0.5">UPI, Cards, Wallets</span>
                   </div>
                 </div>
@@ -1681,15 +1680,15 @@ export default function Explore() {
       {/* ======================================================================= */}
       {/* 7. HOW IT WORKS (4 STEPS BALANCED 2x2 ON MOBILE, 4-COL ON DESKTOP)      */}
       {/* ======================================================================= */}
-      <section id="how-it-works" className="py-4 sm:py-6 bg-white">
+      <section id="how-it-works" className="py-4 sm:py-6 bg-white dark:bg-[#070b14] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Header */}
           <div className="mb-6 text-center sm:text-left">
-            <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">
               How It Works
             </h2>
-            <p className="text-xs sm:text-[13px] font-medium text-slate-500 mt-0.5">
+            <p className="text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
               Get your favourite food in just a few steps
             </p>
           </div>
@@ -1698,9 +1697,9 @@ export default function Explore() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
 
             {/* Step 1: Choose Restaurant */}
-            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent border border-orange-100/50 sm:border-none space-y-2.5 sm:space-y-3">
+            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent dark:bg-slate-900/40 border border-orange-100/50 sm:border-none dark:border-slate-800/60 space-y-2.5 sm:space-y-3">
               <div className="relative">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 border border-orange-200 text-[#FF5A1F] flex items-center justify-center shadow-xs">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 text-[#FF5A1F] flex items-center justify-center shadow-xs">
                   <Search size={20} className="sm:hidden" />
                   <Search size={22} className="hidden sm:block" />
                 </div>
@@ -1708,16 +1707,16 @@ export default function Explore() {
                   1
                 </div>
               </div>
-              <h4 className="text-xs sm:text-base font-bold text-slate-900">Choose Restaurant</h4>
+              <h4 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white">Choose Restaurant</h4>
               <p className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-medium max-w-[200px] leading-relaxed">
                 Browse restaurants near you.
               </p>
             </div>
 
             {/* Step 2: Select Food */}
-            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent border border-orange-100/50 sm:border-none space-y-2.5 sm:space-y-3">
+            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent dark:bg-slate-900/40 border border-orange-100/50 sm:border-none dark:border-slate-800/60 space-y-2.5 sm:space-y-3">
               <div className="relative">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 border border-orange-200 text-[#FF5A1F] flex items-center justify-center shadow-xs">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 text-[#FF5A1F] flex items-center justify-center shadow-xs">
                   <UtensilsCrossed size={20} className="sm:hidden" />
                   <UtensilsCrossed size={22} className="hidden sm:block" />
                 </div>
@@ -1725,16 +1724,16 @@ export default function Explore() {
                   2
                 </div>
               </div>
-              <h4 className="text-xs sm:text-base font-bold text-slate-900">Select Food</h4>
+              <h4 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white">Select Food</h4>
               <p className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-medium max-w-[200px] leading-relaxed">
                 Add dishes to your cart.
               </p>
             </div>
 
             {/* Step 3: Make Payment */}
-            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent border border-orange-100/50 sm:border-none space-y-2.5 sm:space-y-3">
+            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-orange-50/30 sm:bg-transparent dark:bg-slate-900/40 border border-orange-100/50 sm:border-none dark:border-slate-800/60 space-y-2.5 sm:space-y-3">
               <div className="relative">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 border border-orange-200 text-[#FF5A1F] flex items-center justify-center shadow-xs">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 text-[#FF5A1F] flex items-center justify-center shadow-xs">
                   <CreditCard size={20} className="sm:hidden" />
                   <CreditCard size={22} className="hidden sm:block" />
                 </div>
@@ -1742,16 +1741,16 @@ export default function Explore() {
                   3
                 </div>
               </div>
-              <h4 className="text-xs sm:text-base font-bold text-slate-900">Make Payment</h4>
+              <h4 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white">Make Payment</h4>
               <p className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-medium max-w-[200px] leading-relaxed">
                 Quick &amp; secure checkout.
               </p>
             </div>
 
             {/* Step 4: Enjoy Food */}
-            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-emerald-50/30 sm:bg-transparent border border-emerald-100/50 sm:border-none space-y-2.5 sm:space-y-3">
+            <div className="flex flex-col items-center text-center p-3 sm:p-4 rounded-2xl bg-emerald-50/30 sm:bg-transparent dark:bg-slate-900/40 border border-emerald-100/50 sm:border-none dark:border-slate-800/60 space-y-2.5 sm:space-y-3">
               <div className="relative">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-50 border border-emerald-200 text-[#10B981] flex items-center justify-center shadow-xs">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[#10B981] flex items-center justify-center shadow-xs">
                   <Truck size={20} className="sm:hidden" />
                   <Truck size={22} className="hidden sm:block" />
                 </div>
@@ -1759,7 +1758,7 @@ export default function Explore() {
                   4
                 </div>
               </div>
-              <h4 className="text-xs sm:text-base font-bold text-slate-900">Enjoy Food</h4>
+              <h4 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white">Enjoy Food</h4>
               <p className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-medium max-w-[200px] leading-relaxed">
                 Delivered right to your door.
               </p>
@@ -1774,13 +1773,13 @@ export default function Explore() {
       {/* ======================================================================= */}
       {/* 8. WHAT OUR CUSTOMERS SAY (3 TESTIMONIAL CARDS WITH AVATARS & STARS)   */}
       {/* ======================================================================= */}
-      <section className="py-4 sm:py-6 bg-[#FAFAF8]">
+      <section className="py-4 sm:py-6 bg-[#FAFAF8] dark:bg-[#070b14] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Header */}
           <div className="flex items-end justify-between mb-7">
             <div className="text-left">
-              <h2 className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight">
+              <h2 className="text-2xl sm:text-[26px] font-black text-slate-900 dark:text-white tracking-tight">
                 What Our Customers Say
               </h2>
               <p className="text-xs sm:text-sm font-medium text-slate-400 mt-1">
@@ -1799,7 +1798,7 @@ export default function Explore() {
               <button
                 onClick={() => setReviewCarouselIndex(prev => Math.max(0, prev - 1))}
                 disabled={reviewCarouselIndex === 0}
-                className={`w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center transition-colors shadow-xs ${reviewCarouselIndex === 0 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:text-[#FF5A1F] cursor-pointer'
+                className={`w-8 h-8 rounded-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 flex items-center justify-center transition-colors shadow-xs ${reviewCarouselIndex === 0 ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] cursor-pointer'
                   }`}
                 aria-label="Previous"
               >
@@ -1808,7 +1807,7 @@ export default function Explore() {
               <button
                 onClick={() => setReviewCarouselIndex(prev => Math.min(Math.max(0, customerReviews.length - 3), prev + 1))}
                 disabled={reviewCarouselIndex >= Math.max(0, customerReviews.length - 3)}
-                className={`w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center transition-colors shadow-xs ${reviewCarouselIndex >= Math.max(0, customerReviews.length - 3) ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:text-[#FF5A1F] cursor-pointer'
+                className={`w-8 h-8 rounded-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 flex items-center justify-center transition-colors shadow-xs ${reviewCarouselIndex >= Math.max(0, customerReviews.length - 3) ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] cursor-pointer'
                   }`}
                 aria-label="Next"
               >
@@ -1819,12 +1818,12 @@ export default function Explore() {
 
           {/* Review Cards (Shows 3 at a time or slides dynamically, or empty state) */}
           {customerReviews.length === 0 ? (
-            <div className="bg-white p-8 sm:p-10 rounded-2xl border border-dashed border-slate-200 text-center max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-full bg-orange-50 text-[#FF5A1F] flex items-center justify-center mx-auto">
+            <div className="bg-white dark:bg-[#0f172a] p-8 sm:p-10 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center max-w-md mx-auto space-y-3">
+              <div className="w-12 h-12 rounded-full bg-orange-50 dark:bg-orange-950/40 text-[#FF5A1F] flex items-center justify-center mx-auto">
                 <Star size={20} className="fill-[#FF5A1F]" />
               </div>
-              <h4 className="text-sm font-bold text-slate-800">No customer reviews yet</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No customer reviews yet</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 Be the first to share your dining experience! Leave your feedback directly from your customer dashboard.
               </p>
               <Link
@@ -1840,7 +1839,7 @@ export default function Explore() {
               {customerReviews.slice(reviewCarouselIndex, reviewCarouselIndex + 3).map((rev) => (
                 <div
                   key={rev.id || rev._id}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition-all text-left flex flex-col justify-between"
+                  className="bg-white dark:bg-[#0f172a] p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-xs hover:shadow-md transition-all text-left flex flex-col justify-between"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-3">
@@ -1850,13 +1849,13 @@ export default function Explore() {
                         onError={(e) => {
                           e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(rev.name)}&background=FF5A1F&color=fff`;
                         }}
-                        className="w-10 h-10 rounded-full object-cover border border-orange-100"
+                        className="w-10 h-10 rounded-full object-cover border border-orange-100 dark:border-slate-800"
                       />
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-sm font-bold text-slate-900">{rev.name}</h4>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">{rev.name}</h4>
                           {rev.createdAt && (
-                            <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-1.5 py-0.2 rounded">
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.2 rounded">
                               Verified
                             </span>
                           )}
@@ -1868,7 +1867,7 @@ export default function Explore() {
                         </div>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-500 font-medium leading-relaxed italic">
+                    <p className="text-xs text-slate-500 dark:text-slate-300 font-medium leading-relaxed italic">
                       "{rev.text}"
                     </p>
                   </div>
@@ -1920,7 +1919,6 @@ export default function Explore() {
                 <li><button type="button" onClick={() => handleNavClick('home', 'home')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Home</button></li>
                 <li><button type="button" onClick={() => handleNavClick('restaurants', 'featured-restaurants')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Restaurants</button></li>
                 <li><button type="button" onClick={() => handleNavClick('menu', 'popular-dishes')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Menu</button></li>
-                <li><button type="button" onClick={() => handleNavClick('offers', 'offers')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Offers</button></li>
                 <li><button type="button" onClick={() => handleNavClick('about', 'how-it-works')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">About Us</button></li>
               </ul>
             </div>

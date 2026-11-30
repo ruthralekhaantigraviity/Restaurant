@@ -12,9 +12,15 @@ const CustomerAuthPage = () => {
     const [searchParams] = useSearchParams();
     const location = useLocation();
 
-    // Force Light Mode on Auth Pages even after page refresh
+    // Force Light Mode on Auth Card for maximum clarity, restoring previous theme on unmount
     useEffect(() => {
+        const wasDark = document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
         document.documentElement.classList.remove('dark');
+        return () => {
+            if (wasDark && localStorage.getItem('theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        };
     }, []);
 
     // Determine initial mode from path or URL params
