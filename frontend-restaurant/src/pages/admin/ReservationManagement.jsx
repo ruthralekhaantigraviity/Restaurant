@@ -34,6 +34,7 @@ const ReservationManagement = () => {
     const [isPolicyModalOpen, setIsPolicyModalOpen] = useState(false);
     const [policyText, setPolicyText] = useState("If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.");
     const [feeAmount, setFeeAmount] = useState(99);
+    const [extensionFeeAmount, setExtensionFeeAmount] = useState(99);
     const [savingPolicy, setSavingPolicy] = useState(false);
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [searchQuery, setSearchQuery] = useState('');
@@ -160,6 +161,9 @@ const ReservationManagement = () => {
                     if (cfgRes.data.restaurantConfig.reservationFee !== undefined) {
                         setFeeAmount(Number(cfgRes.data.restaurantConfig.reservationFee));
                     }
+                    if (cfgRes.data.restaurantConfig.reservationExtensionFee !== undefined) {
+                        setExtensionFeeAmount(Number(cfgRes.data.restaurantConfig.reservationExtensionFee));
+                    }
                 }
             } catch (_) {}
         } catch (error) {
@@ -176,9 +180,10 @@ const ReservationManagement = () => {
         try {
             await api.put('/restaurants/mine/config', {
                 reservationPolicy: policyText,
-                reservationFee: Number(feeAmount)
+                reservationFee: Number(feeAmount),
+                reservationExtensionFee: Number(extensionFeeAmount)
             });
-            toast.success('Reservation policy & deposit fee updated successfully!');
+            toast.success('Reservation policy, deposit & extension fees updated successfully!');
             setIsPolicyModalOpen(false);
         } catch (err) {
             toast.error(err?.response?.data?.message || 'Failed to update reservation policy');
@@ -360,7 +365,12 @@ const ReservationManagement = () => {
                                                     )}
                                                     {res.paymentStatus === 'Paid' && (
                                                         <span className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-md font-black border border-emerald-200 dark:border-emerald-800/60">
-                                                            ₹{res.paymentAmount || 99} Paid ({res.paymentMethod || 'UPI'})
+                                                            ₹{res.totalAmount || res.paymentAmount || 99} Paid ({res.paymentMethod || 'UPI'})
+                                                        </span>
+                                                    )}
+                                                    {res.extendedHours > 0 && (
+                                                        <span className="text-[10px] bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 rounded-md font-black border border-amber-300 dark:border-amber-800/60">
+                                                            ⏱️ +{res.extendedHours}h Extended (+₹{res.extensionFee || 0})
                                                         </span>
                                                     )}
                                                 </div>
@@ -606,22 +616,43 @@ const ReservationManagement = () => {
                                 </p>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
-                                    <span>Advance Table Booking Fee (₹) *</span>
-                                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Adjusted on guest bill</span>
-                                </label>
-                                <div className="relative">
-                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max="5000"
-                                        required
-                                        value={feeAmount}
-                                        onChange={(e) => setFeeAmount(e.target.value)}
-                                        className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
-                                    />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+                                        <span>Initial Table Deposit (₹) *</span>
+                                    </label>
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="5000"
+                                            required
+                                            value={feeAmount}
+                                            onChange={(e) => setFeeAmount(e.target.value)}
+                                            className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">100% bill deductible</p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+                                        <span>Extension Rate / Extra Hr (₹) *</span>
+                                    </label>
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="5000"
+                                            required
+                                            value={extensionFeeAmount}
+                                            onChange={(e) => setExtensionFeeAmount(e.target.value)}
+                                            className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold mt-1">Charged when guest extends time</p>
                                 </div>
                             </div>
 

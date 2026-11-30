@@ -72,6 +72,26 @@ const reservationSchema = new mongoose.Schema({
         type: Number,
         default: 99,
     },
+    originalTimeSlot: {
+        type: String,
+    },
+    extendedHours: {
+        type: Number,
+        default: 0,
+    },
+    extensionFee: {
+        type: Number,
+        default: 0,
+    },
+    extensionStatus: {
+        type: String,
+        enum: ['None', 'Requested', 'Approved', 'Paid'],
+        default: 'None',
+    },
+    totalAmount: {
+        type: Number,
+        default: 99,
+    },
     specialRequests: {
         type: String,
     }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, Calendar, Clock, Users, MapPin, X, Store, CreditCard, ShieldCheck, CheckCircle2, QrCode } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import api from '../../utils/axiosInstance';
+import toast from 'react-hot-toast';
 
 const ReservationHistory = () => {
     const { user } = useCustomerAuth();
@@ -26,6 +27,8 @@ const ReservationHistory = () => {
 
                         return {
                             id: item._id ? ('RES-' + item._id.toString().slice(-6).toUpperCase()) : ('RES-' + Date.now().toString().slice(-6)),
+                            rawId: item._id,
+                            restaurantId: item.restaurant?._id || item.restaurant,
                             date: dateStr,
                             time: item.timeSlot || `${item.checkInTime || ''} - ${item.checkOutTime || ''}`.trim(),
                             guests: item.guestCount || 2,
@@ -34,6 +37,10 @@ const ReservationHistory = () => {
                             status: item.status || 'Confirmed',
                             paymentStatus: item.paymentStatus || 'Paid',
                             paymentAmount: item.paymentAmount || 99,
+                            extendedHours: item.extendedHours || 0,
+                            extensionFee: item.extensionFee || 0,
+                            extensionStatus: item.extensionStatus || 'None',
+                            totalAmount: item.totalAmount || ((item.paymentAmount || 99) + (item.extensionFee || 0)),
                             paymentMethod: item.paymentMethod || 'UPI Instant',
                             restaurantName: item.restaurant?.name || item.restaurantName || 'Restaurant',
                             branchName: item.branch?.name || '',
@@ -68,6 +75,97 @@ const ReservationHistory = () => {
     useEffect(() => {
         fetchReservations();
     }, []);
+
+    const [isExtendOpen, setIsExtendOpen] = useState(false);
+    const [extendTarget, setExtendTarget] = useState(null);
+    const [extraHours, setExtraHours] = useState(1);
+    const [extendPaymentMethod, setExtendPaymentMethod] = useState('UPI');
+    const [extendingLoading, setExtendingLoading] = useState(false);
+    const [hourlyRate, setHourlyRate] = useState(99);
+
+    const openExtendModal = async (res) => {
+        setExtendTarget(res);
+        setExtraHours(1);
+        setExtendPaymentMethod('UPI');
+        setIsExtendOpen(true);
+
+        const restId = res.restaurantId || (res.restaurant?._id || res.restaurant);
+        if (restId) {
+            try {
+                const rRes = await api.get(`/restaurants/${restId}`);
+                const rate = rRes.data?.restaurantConfig?.reservationExtensionFee !== undefined
+                    ? Number(rRes.data.restaurantConfig.reservationExtensionFee)
+                    : (rRes.data?.restaurantConfig?.reservationFee !== undefined ? Number(rRes.data.restaurantConfig.reservationFee) : 99);
+                setHourlyRate(rate);
+            } catch (_) {
+                setHourlyRate(99);
+            }
+        } else {
+            setHourlyRate(99);
+        }
+    };
+
+    const handleConfirmExtend = async (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!extendTarget) return;
+
+        setExtendingLoading(true);
+        try {
+            const targetId = extendTarget.rawId || extendTarget._id;
+            const calculatedFee = hourlyRate * Number(extraHours);
+
+            if (targetId) {
+                await api.post(`/reservations/${targetId}/extend`, {
+                    extraHours: Number(extraHours),
+                    paymentMethod: extendPaymentMethod
+                });
+            }
+
+            const shiftSlotString = (timeStr, h) => {
+                try {
+                    const str = String(timeStr || '').trim();
+                    const parts = str.includes('-') ? str.split('-') : [str, str];
+                    const start = parts[0].trim();
+                    const end = parts[1].trim();
+                    let [t, mod] = end.split(' ');
+                    let [hrs, mins] = t.split(':').map(Number);
+                    if (mod?.toUpperCase() === 'PM' && hrs < 12) hrs += 12;
+                    if (mod?.toUpperCase() === 'AM' && hrs === 12) hrs = 0;
+                    hrs = (hrs + Number(h)) % 24;
+                    const newMod = hrs >= 12 ? 'PM' : 'AM';
+                    const displayHrs = hrs % 12 || 12;
+                    const newEnd = `${displayHrs}:${String(mins || '00').padStart(2, '0')} ${newMod}`;
+                    return `${start} - ${newEnd}`;
+                } catch (_) { return timeStr; }
+            };
+
+            const updated = reservations.map(r => {
+                const isMatch = (targetId && (r.rawId === targetId || r._id === targetId)) || r.id === extendTarget.id;
+                if (isMatch) {
+                    const newSlot = shiftSlotString(r.time, extraHours);
+                    return {
+                        ...r,
+                        time: newSlot,
+                        extendedHours: (r.extendedHours || 0) + Number(extraHours),
+                        extensionFee: (r.extensionFee || 0) + calculatedFee,
+                        totalAmount: (r.totalAmount || r.paymentAmount || 99) + calculatedFee
+                    };
+                }
+                return r;
+            });
+
+            setReservations(updated);
+            localStorage.setItem('customerReservations', JSON.stringify(updated));
+            toast.success(`Table timing extended by ${extraHours} hr! ₹${calculatedFee} extra amount recorded.`);
+            setIsExtendOpen(false);
+            fetchReservations();
+        } catch (err) {
+            console.error('Failed to extend reservation:', err);
+            toast.error(err?.response?.data?.message || 'Failed to extend reservation');
+        } finally {
+            setExtendingLoading(false);
+        }
+    };
 
     const [isModifyOpen, setIsModifyOpen] = useState(false);
     const [modifyIdx, setModifyIdx] = useState(null);
@@ -230,7 +328,12 @@ const ReservationHistory = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2.5">
+                                    <div className="flex items-center gap-2.5 flex-wrap">
+                                        {res.extendedHours > 0 && (
+                                            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                                                ⏱️ +{res.extendedHours}h Extended
+                                            </span>
+                                        )}
                                         <span className={`px-3 py-1 rounded-full text-xs font-black border flex items-center gap-1.5 ${
                                             res.status === 'Confirmed'
                                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -242,8 +345,18 @@ const ReservationHistory = () => {
                                         </span>
                                         {res.status === 'Confirmed' && (
                                             <button 
+                                                onClick={() => openExtendModal(res)}
+                                                className="text-xs bg-orange-600 hover:bg-orange-700 text-white font-bold px-3 py-1.5 rounded-xl shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                                                title="Extend table booking timing"
+                                            >
+                                                <Clock size={13} />
+                                                <span>Extend Timing</span>
+                                            </button>
+                                        )}
+                                        {res.status === 'Confirmed' && (
+                                            <button 
                                                 onClick={() => openCancelModal(idx)}
-                                                className="text-xs text-red-600 hover:text-red-700 font-bold px-2.5 py-1 rounded-lg border border-red-200 hover:bg-red-50 transition-colors"
+                                                className="text-xs text-red-600 hover:text-red-700 font-bold px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 transition-colors cursor-pointer"
                                                 title="Cancel this reservation"
                                             >
                                                 Cancel
@@ -293,7 +406,7 @@ const ReservationHistory = () => {
                                         </div>
                                         <div>
                                             <p className="text-xs font-black text-emerald-900">
-                                                ✓ Advance Deposit ₹{res.paymentAmount || 99} Paid via {res.paymentMethod || 'UPI Instant'}
+                                                ✓ Advance Deposit ₹{res.totalAmount || res.paymentAmount || 99} Paid {res.extendedHours > 0 ? `(Initial ₹${res.paymentAmount || 99} + Extra ₹${res.extensionFee || 0})` : ''} via {res.paymentMethod || 'UPI Instant'}
                                             </p>
                                             <p className="text-[11px] font-medium text-emerald-700">
                                                 100% bill deductible at your restaurant dining counter
@@ -436,6 +549,130 @@ const ReservationHistory = () => {
                                 Yes, Cancel
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+            {/* Extend Timing Modal */}
+            {isExtendOpen && extendTarget && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-gray-100 animate-in zoom-in duration-200 relative">
+                        <button 
+                            onClick={() => setIsExtendOpen(false)}
+                            className="absolute right-4 top-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors cursor-pointer"
+                        >
+                            <X size={20} />
+                        </button>
+
+                        <div className="flex items-center gap-2.5 mb-4">
+                            <div className="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+                                <Clock size={20} />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-black text-gray-900">Extend Dining Timing</h2>
+                                <p className="text-xs text-gray-500 font-medium">{extendTarget.restaurantName} • {extendTarget.seatingSetup}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-orange-50/60 border border-orange-200/80 rounded-2xl p-3.5 mb-4 space-y-1">
+                            <div className="flex justify-between text-xs">
+                                <span className="text-gray-500 font-semibold">Current Reserved Slot:</span>
+                                <span className="font-black text-gray-900">{extendTarget.time}</span>
+                            </div>
+                            <div className="flex justify-between text-xs">
+                                <span className="text-gray-500 font-semibold">Extension Hourly Rate:</span>
+                                <span className="font-bold text-orange-700">₹{hourlyRate} / extra hour</span>
+                            </div>
+                        </div>
+
+                        <form onSubmit={handleConfirmExtend} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-600 uppercase mb-2">
+                                    Select Additional Dining Hours
+                                </label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {[1, 2, 3].map(h => (
+                                        <button
+                                            key={h}
+                                            type="button"
+                                            onClick={() => setExtraHours(h)}
+                                            className={`py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                                                extraHours === h
+                                                    ? 'bg-orange-600 text-white border-orange-600 shadow-sm shadow-orange-600/30'
+                                                    : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                                            }`}
+                                        >
+                                            +{h} {h === 1 ? 'Hour' : 'Hours'}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Extension Fee Breakdown */}
+                            <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 space-y-2">
+                                <div className="flex justify-between items-center text-xs">
+                                    <span className="text-emerald-800 font-semibold">Extra Extension Fee ({extraHours} × ₹{hourlyRate}):</span>
+                                    <span className="text-base font-black text-emerald-950">₹{hourlyRate * extraHours}</span>
+                                </div>
+                                <p className="text-[11px] text-emerald-700 font-medium">
+                                    ✓ 100% bill deductible. The table will remain reserved exclusively for your party during this extended duration.
+                                </p>
+                            </div>
+
+                            {/* Payment Options */}
+                            <div>
+                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">
+                                    Payment Method for Extension
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setExtendPaymentMethod('UPI')}
+                                        className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                            extendPaymentMethod === 'UPI'
+                                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                                : 'bg-white text-gray-700 border-gray-200'
+                                        }`}
+                                    >
+                                        <QrCode size={14} /> UPI Instant
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setExtendPaymentMethod('Card')}
+                                        className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                            extendPaymentMethod === 'Card'
+                                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                                : 'bg-white text-gray-700 border-gray-200'
+                                        }`}
+                                    >
+                                        <CreditCard size={14} /> Card / NetBanking
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3 pt-2">
+                                <button 
+                                    type="button"
+                                    onClick={() => setIsExtendOpen(false)}
+                                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-xl transition-colors text-xs cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    type="submit"
+                                    disabled={extendingLoading}
+                                    className="flex-2 bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 rounded-xl transition-colors text-xs shadow-md shadow-orange-600/20 cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5"
+                                >
+                                    {extendingLoading ? (
+                                        <>
+                                            <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                                            <span>Processing...</span>
+                                        </>
+                                    ) : (
+                                        <span>Pay ₹{hourlyRate * extraHours} & Extend Table</span>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

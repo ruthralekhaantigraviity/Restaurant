@@ -971,7 +971,7 @@ export const updateRestaurantConfig = async (req, res) => {
             return res.status(404).json({ message: 'Restaurant not found' });
         }
 
-        const { orderKitchen, waiterTips, qrOrdering, paymentMethods, setupWizardCompleted, setupStep, kitchenMode, reservationPolicy, reservationFee } = req.body;
+        const { orderKitchen, waiterTips, qrOrdering, paymentMethods, setupWizardCompleted, setupStep, kitchenMode, reservationPolicy, reservationFee, reservationExtensionFee } = req.body;
 
         // 1. Validation: Prevent saving with zero payment methods
         const currentPm = restaurant.restaurantConfig?.paymentMethods || { cash: true, upi: true, card: true, onlineGateway: true };
@@ -1091,6 +1091,9 @@ export const updateRestaurantConfig = async (req, res) => {
         }
         if (reservationFee !== undefined) {
             restaurant.restaurantConfig.reservationFee = Number(reservationFee);
+        }
+        if (reservationExtensionFee !== undefined) {
+            restaurant.restaurantConfig.reservationExtensionFee = Number(reservationExtensionFee);
         }
 
         restaurant.markModified('restaurantConfig');

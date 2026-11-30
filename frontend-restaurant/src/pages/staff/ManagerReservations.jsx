@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CalendarCheck, Users, Clock, Check, X, Phone, MessageSquare, CheckCircle } from 'lucide-react';
+import { CalendarCheck, Users, Clock, Check, X, Phone, MessageSquare, CheckCircle, Settings, ShieldAlert, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 
@@ -11,6 +11,41 @@ const ManagerReservations = () => {
     const [actionModal, setActionModal] = useState({ show: false, type: '', reservation: null });
     const [selectedTable, setSelectedTable] = useState('');
     const [internalNotes, setInternalNotes] = useState('');
+
+    const [isRateModalOpen, setIsRateModalOpen] = useState(false);
+    const [feeAmount, setFeeAmount] = useState(99);
+    const [extensionFeeAmount, setExtensionFeeAmount] = useState(99);
+    const [policyText, setPolicyText] = useState("If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.");
+    const [savingRates, setSavingRates] = useState(false);
+
+    const fetchRates = async () => {
+        try {
+            const cfg = await api.get('/restaurants/mine/config');
+            if (cfg.data?.restaurantConfig) {
+                if (cfg.data.restaurantConfig.reservationPolicy) setPolicyText(cfg.data.restaurantConfig.reservationPolicy);
+                if (cfg.data.restaurantConfig.reservationFee !== undefined) setFeeAmount(Number(cfg.data.restaurantConfig.reservationFee));
+                if (cfg.data.restaurantConfig.reservationExtensionFee !== undefined) setExtensionFeeAmount(Number(cfg.data.restaurantConfig.reservationExtensionFee));
+            }
+        } catch (_) {}
+    };
+
+    const handleSaveRates = async (e) => {
+        e.preventDefault();
+        setSavingRates(true);
+        try {
+            await api.put('/restaurants/mine/config', {
+                reservationPolicy: policyText,
+                reservationFee: Number(feeAmount),
+                reservationExtensionFee: Number(extensionFeeAmount)
+            });
+            toast.success('Reservation rates & extension fee updated!');
+            setIsRateModalOpen(false);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to update rates');
+        } finally {
+            setSavingRates(false);
+        }
+    };
 
     const fetchReservations = async () => {
         try {
@@ -47,6 +82,7 @@ const ManagerReservations = () => {
     useEffect(() => {
         fetchReservations();
         fetchTables();
+        fetchRates();
     }, []);
 
     const handleAction = async () => {
@@ -88,11 +124,20 @@ const ManagerReservations = () => {
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>Reservation Approval</h2>
                     <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Review and manage incoming table booking requests.</p>
                 </div>
-                <div className="flex items-center gap-3 self-start sm:self-auto bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-4 py-2.5">
-                    <CheckCircle size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div>
-                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wider leading-none">Booked Tables (Tonight)</p>
-                        <p className="text-lg font-extrabold text-gray-900 dark:text-white leading-tight mt-0.5">{approvedRequests.length} confirmed</p>
+                <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+                    <button
+                        onClick={() => setIsRateModalOpen(true)}
+                        className="flex items-center gap-2 px-3.5 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-800 dark:text-slate-200 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                    >
+                        <Settings size={15} />
+                        <span>Rates & Policy</span>
+                    </button>
+                    <div className="flex items-center gap-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-4 py-2.5">
+                        <CheckCircle size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <div>
+                            <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wider leading-none">Booked Tables (Tonight)</p>
+                            <p className="text-lg font-extrabold text-gray-900 dark:text-white leading-tight mt-0.5">{approvedRequests.length} confirmed</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -184,7 +229,12 @@ const ManagerReservations = () => {
                                                 )}
                                                 {res.paymentStatus === 'Paid' && (
                                                     <span className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-md font-black border border-emerald-200 dark:border-emerald-800/60">
-                                                        ₹{res.paymentAmount || 99} Paid
+                                                        ₹{res.totalAmount || res.paymentAmount || 99} Paid
+                                                    </span>
+                                                )}
+                                                {res.extendedHours > 0 && (
+                                                    <span className="text-[10px] bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 rounded-md font-black border border-amber-300 dark:border-amber-800/60">
+                                                        ⏱️ +{res.extendedHours}h Extended (+₹{res.extensionFee || 0})
                                                     </span>
                                                 )}
                                             </div>
@@ -295,6 +345,106 @@ const ManagerReservations = () => {
                                 {actionModal.type === 'message' ? 'Send Message' : actionModal.type === 'reject' ? 'Confirm Rejection' : 'Confirm Approval'}
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+            {/* Rates & Policy Configuration Modal */}
+            {isRateModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-5 animate-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-amber-500 text-white rounded-xl shadow-xs">
+                                    <ShieldAlert size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-gray-900 dark:text-white text-base">Reservation Rates & Arrival Policy</h3>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">Manage booking deposit, extension rates & policy.</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={() => setIsRateModalOpen(false)}
+                                className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg cursor-pointer"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveRates} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5">
+                                    Arrival & Late Timing Policy Disclaimer *
+                                </label>
+                                <textarea
+                                    rows="3"
+                                    required
+                                    value={policyText}
+                                    onChange={(e) => setPolicyText(e.target.value)}
+                                    className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors leading-relaxed"
+                                />
+                                <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">
+                                    Shown in the customer reservation checkbox.
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+                                        <span>Initial Table Deposit (₹) *</span>
+                                    </label>
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="5000"
+                                            required
+                                            value={feeAmount}
+                                            onChange={(e) => setFeeAmount(e.target.value)}
+                                            className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">100% bill deductible</p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+                                        <span>Extension Rate / Extra Hr (₹) *</span>
+                                    </label>
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="5000"
+                                            required
+                                            value={extensionFeeAmount}
+                                            onChange={(e) => setExtensionFeeAmount(e.target.value)}
+                                            className="w-full pl-8 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white outline-none focus:border-amber-500 transition-colors"
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold mt-1">Charged for extra hours</p>
+                                </div>
+                            </div>
+
+                            <div className="pt-3 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsRateModalOpen(false)}
+                                    className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors text-sm dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={savingRates}
+                                    className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md shadow-amber-600/20 transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                                >
+                                    <Save size={16} />
+                                    <span>{savingRates ? 'Saving...' : 'Save Changes'}</span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

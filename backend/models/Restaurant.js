@@ -247,7 +247,10 @@ const restaurantSchema = new mongoose.Schema({
             }
         },
         setupWizardCompleted: { type: Boolean, default: false },
-        setupStep: { type: Number, default: 1 }
+        setupStep: { type: Number, default: 1 },
+        reservationPolicy: { type: String, default: "If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating." },
+        reservationFee: { type: Number, default: 99 },
+        reservationExtensionFee: { type: Number, default: 99 }
     }
 }, { timestamps: true });
 

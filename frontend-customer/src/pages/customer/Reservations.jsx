@@ -85,6 +85,27 @@ const Reservations = () => {
     const [policyAccepted, setPolicyAccepted] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('UPI');
     const [restaurantConfig, setRestaurantConfig] = useState(null);
+    const [bookedSlots, setBookedSlots] = useState([]);
+
+    useEffect(() => {
+        if (!selectedRestaurantId || !date) return;
+        const client = api || defaultApi;
+        client.get(`/reservations/booked-slots?restaurantId=${selectedRestaurantId}&date=${date}`)
+            .then(res => {
+                if (Array.isArray(res.data?.bookedSlots)) {
+                    setBookedSlots(res.data.bookedSlots);
+                }
+            })
+            .catch(() => setBookedSlots([]));
+    }, [api, selectedRestaurantId, date]);
+
+    const isSlotBooked = (slotValue) => {
+        const setupName = SEATING_SETUPS.find(s => s.id === seatingSetup)?.name || '';
+        return bookedSlots.some(b => 
+            b.timeSlot === slotValue && 
+            (!setupName || !b.seatingSetup || b.seatingSetup.toLowerCase() === setupName.toLowerCase())
+        );
+    };
 
     // Fetch live restaurants to allow customer to choose
     useEffect(() => {
@@ -169,6 +190,11 @@ const Reservations = () => {
 
         if (!phone || phone.length < 10) {
             toast.error('Please enter a valid 10-digit mobile number.');
+            return;
+        }
+
+        if (isSlotBooked(time)) {
+            toast.error(`The slot ${time} is already booked by another guest. Please choose a different time slot.`);
             return;
         }
 
@@ -476,22 +502,34 @@ const Reservations = () => {
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                                 {HOURLY_TIME_SLOTS.map(slot => {
                                     const isSelected = time === slot.value;
+                                    const isBooked = isSlotBooked(slot.value);
                                     return (
                                         <button
                                             key={slot.value}
                                             type="button"
+                                            disabled={isBooked}
                                             onClick={() => {
-                                                setTime(slot.value);
+                                                if (!isBooked) setTime(slot.value);
                                             }}
-                                            className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
-                                                isSelected
-                                                    ? 'bg-[#FF5A1F] text-white border-[#FF5A1F] shadow-md shadow-[#FF5A1F]/25 scale-[1.02]'
-                                                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-orange-300 dark:hover:border-orange-700'
+                                            className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all relative ${
+                                                isBooked
+                                                    ? 'bg-gray-100 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-500 cursor-not-allowed opacity-60'
+                                                    : isSelected
+                                                    ? 'bg-[#FF5A1F] text-white border-[#FF5A1F] shadow-md shadow-[#FF5A1F]/25 scale-[1.02] cursor-pointer'
+                                                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-orange-300 dark:hover:border-orange-700 cursor-pointer'
                                             }`}
                                         >
-                                            <p className="text-xs font-black tracking-tight leading-tight">{slot.value}</p>
-                                            <p className={`text-[10px] font-medium mt-0.5 ${isSelected ? 'text-orange-100' : 'text-slate-400'}`}>
-                                                {slot.shift}
+                                            <p className="text-xs font-black tracking-tight leading-tight">
+                                                {slot.value}
+                                            </p>
+                                            <p className={`text-[10px] font-medium mt-0.5 ${
+                                                isBooked 
+                                                    ? 'text-red-500 font-bold' 
+                                                    : isSelected 
+                                                    ? 'text-orange-100' 
+                                                    : 'text-slate-400'
+                                            }`}>
+                                                {isBooked ? '❌ Already Booked' : slot.shift}
                                             </p>
                                         </button>
                                     );

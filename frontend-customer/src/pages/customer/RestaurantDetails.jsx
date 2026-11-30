@@ -68,6 +68,34 @@ const RestaurantDetails = () => {
     const [bookingLoading, setBookingLoading] = useState(false);
     const [policyAccepted, setPolicyAccepted] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('UPI');
+    const [bookedSlots, setBookedSlots] = useState([]);
+    const [checkingSlots, setCheckingSlots] = useState(false);
+
+    // Fetch existing booked slots for this date to prevent double-booking
+    useEffect(() => {
+        const fetchBooked = async () => {
+            const targetId = restaurant?._id || id;
+            if (!targetId || !bookingDate) return;
+            try {
+                setCheckingSlots(true);
+                const res = await api.get(`/reservations/booked-slots?restaurantId=${targetId}&date=${bookingDate}`);
+                const slots = Array.isArray(res.data?.bookedSlots) ? res.data.bookedSlots : [];
+                setBookedSlots(slots);
+            } catch (_) {
+                setBookedSlots([]);
+            } finally {
+                setCheckingSlots(false);
+            }
+        };
+        fetchBooked();
+    }, [restaurant?._id, id, bookingDate]);
+
+    const isSlotBooked = (slotValue) => {
+        return bookedSlots.some(b => 
+            b.timeSlot === slotValue && 
+            (!bookingSeating || !b.seatingSetup || b.seatingSetup.toLowerCase() === bookingSeating.toLowerCase())
+        );
+    };
 
     // Check if table reservations are allowed by admin for this restaurant
     const isTableBookingAvailable = restaurant
@@ -97,6 +125,10 @@ const RestaurantDetails = () => {
         }
         if (!bookingTime) {
             toast.error('Please select an hourly dining slot.');
+            return;
+        }
+        if (isSlotBooked(bookingTime)) {
+            toast.error(`The slot ${bookingTime} is already booked by another guest for ${bookingSeating}. Please select another time slot.`);
             return;
         }
         if (!policyAccepted) {
@@ -681,8 +713,12 @@ const RestaurantDetails = () => {
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="block text-xs font-bold text-gray-400 dark:text-slate-500 uppercase">Hourly Time Slot *</label>
                                             {bookingTime && (
-                                                <span className="text-[10px] font-black text-red-600 bg-red-50 dark:bg-red-950/60 px-2 py-0.5 rounded-full">
-                                                    {bookingTime}
+                                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                                    isSlotBooked(bookingTime)
+                                                        ? 'text-red-700 bg-red-100 dark:bg-red-950/80 border border-red-300'
+                                                        : 'text-red-600 bg-red-50 dark:bg-red-950/60'
+                                                }`}>
+                                                    {bookingTime} {isSlotBooked(bookingTime) ? '(Booked)' : ''}
                                                 </span>
                                             )}
                                         </div>
@@ -692,15 +728,33 @@ const RestaurantDetails = () => {
                                                 setBookingTime(e.target.value);
                                                 setPolicyAccepted(false);
                                             }}
-                                            className="w-full px-3 py-2 border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white rounded-xl outline-none focus:border-red-500 text-sm font-semibold cursor-pointer"
+                                            className={`w-full px-3 py-2 border rounded-xl outline-none text-sm font-semibold cursor-pointer ${
+                                                isSlotBooked(bookingTime)
+                                                    ? 'border-red-400 bg-red-50/40 dark:bg-red-950/20 text-red-900 dark:text-red-200'
+                                                    : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white focus:border-red-500'
+                                            }`}
                                         >
                                             <option value="">Select hourly dining slot...</option>
-                                            {HOURLY_TIME_SLOTS.map(s => (
-                                                <option key={s.value} value={s.value}>
-                                                    {s.label} ({s.shift})
-                                                </option>
-                                            ))}
+                                            {HOURLY_TIME_SLOTS.map(s => {
+                                                const booked = isSlotBooked(s.value);
+                                                return (
+                                                    <option 
+                                                        key={s.value} 
+                                                        value={s.value} 
+                                                        disabled={booked}
+                                                        className={booked ? 'text-gray-400 bg-gray-100 dark:bg-slate-800 italic' : ''}
+                                                    >
+                                                        {s.label} ({s.shift}){booked ? ' — ⚠️ ALREADY BOOKED' : ''}
+                                                    </option>
+                                                );
+                                            })}
                                         </select>
+                                        {bookingTime && isSlotBooked(bookingTime) && (
+                                            <div className="mt-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-bold flex items-center gap-2 animate-in fade-in">
+                                                <AlertCircle size={15} className="shrink-0 text-red-600" />
+                                                <span>This slot is already booked from another guest for {bookingSeating}. Please choose another time slot.</span>
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
                                         <label className="block text-xs font-bold text-gray-400 dark:text-slate-500 uppercase mb-1">Guests</label>
@@ -812,9 +866,11 @@ const RestaurantDetails = () => {
                                         <button
                                             type="button"
                                             onClick={handleBookTable}
-                                            disabled={bookingLoading || !isTableBookingAvailable}
+                                            disabled={bookingLoading || !isTableBookingAvailable || (bookingTime && isSlotBooked(bookingTime))}
                                             className={`w-full font-bold py-3.5 rounded-xl transition-all shadow-md active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer ${
-                                                (!bookingTime || !policyAccepted)
+                                                isSlotBooked(bookingTime)
+                                                    ? 'bg-gray-400 dark:bg-slate-700 text-white cursor-not-allowed opacity-80'
+                                                    : (!bookingTime || !policyAccepted)
                                                     ? 'bg-red-500/80 hover:bg-red-600 text-white'
                                                     : 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/30'
                                             } ${bookingLoading ? 'opacity-80 cursor-wait' : ''}`}
@@ -824,6 +880,8 @@ const RestaurantDetails = () => {
                                                     <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                                                     <span>Verifying ₹{bookingFee} Deposit & Booking...</span>
                                                 </span>
+                                            ) : isSlotBooked(bookingTime) ? (
+                                                <span>Slot Already Booked from Another Guest</span>
                                             ) : !bookingTime ? (
                                                 <span>Select Time Slot to Book</span>
                                             ) : !policyAccepted ? (
