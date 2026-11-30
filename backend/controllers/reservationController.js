@@ -93,40 +93,82 @@ export const createReservation = async (req, res) => {
         let restaurantId = restaurant || req.user?.restaurantId;
         let branchId = branch || req.user?.branchId;
 
+        const Restaurant = (await import('../models/Restaurant.js')).default;
+        const Branch = (await import('../models/Branch.js')).default;
+
+        // Resolve restaurantId if it's a slug, name, or invalid ObjectId
+        if (restaurantId) {
+            if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
+                const rDoc = await Restaurant.findOne({
+                    $or: [
+                        { slug: restaurantId },
+                        { name: new RegExp(`^${restaurantId}$`, 'i') }
+                    ]
+                }).select('_id');
+                if (rDoc) {
+                    restaurantId = rDoc._id;
+                } else {
+                    restaurantId = undefined;
+                }
+            }
+        }
+
+        // Resolve branchId if not valid ObjectId
+        if (branchId && !mongoose.Types.ObjectId.isValid(branchId)) {
+            const bDoc = await Branch.findOne({
+                $or: [
+                    { name: new RegExp(`^${branchId}$`, 'i') },
+                    { slug: branchId }
+                ]
+            });
+            branchId = bDoc ? bDoc._id : undefined;
+        }
+
         // If branch not provided or not valid ObjectId, find default branch for restaurant
-        if ((!branchId || !mongoose.Types.ObjectId.isValid(branchId)) && restaurantId) {
-            const Branch = (await import('../models/Branch.js')).default;
+        if (!branchId && restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) {
             const bDoc = await Branch.findOne({ restaurantId: restaurantId });
             if (bDoc) branchId = bDoc._id;
         }
 
         // If restaurant not provided but branch is, resolve restaurant from branch
         if (!restaurantId && branchId && mongoose.Types.ObjectId.isValid(branchId)) {
-            const Branch = (await import('../models/Branch.js')).default;
             const bDoc = await Branch.findById(branchId).select('restaurantId');
-            if (bDoc) restaurantId = bDoc.restaurantId;
+            if (bDoc && bDoc.restaurantId) {
+                restaurantId = bDoc.restaurantId;
+            }
         }
 
         const slot = timeSlot || (checkInTime && checkOutTime ? `${checkInTime} - ${checkOutTime}` : (checkInTime || '12:00 PM - 1:00 PM'));
         const inTime = checkInTime || (slot.includes('-') ? slot.split('-')[0].trim() : slot);
         const outTime = checkOutTime || (slot.includes('-') ? slot.split('-')[1].trim() : '');
 
+        let resDate = new Date();
+        if (date) {
+            const d = new Date(date);
+            if (!isNaN(d.getTime())) resDate = d;
+        }
+
+        const validCustomerId = (req.user?._id && mongoose.Types.ObjectId.isValid(req.user._id)) ? req.user._id : undefined;
+        const validTableId = (table && mongoose.Types.ObjectId.isValid(table)) ? table : undefined;
+        const finalGuestPhone = guestPhone || req.user?.phoneNumber || req.user?.phone || '9876543210';
+        const finalGuestName = guestName || req.user?.name || 'Guest';
+
         const reservation = await Reservation.create({
-            restaurant: restaurantId || undefined,
-            branch: branchId || undefined,
-            customer: req.user?._id || undefined,
-            guestName: guestName || req.user?.name || 'Guest',
-            guestPhone: guestPhone || req.user?.phone || '0000000000',
+            restaurant: (restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) ? restaurantId : undefined,
+            branch: (branchId && mongoose.Types.ObjectId.isValid(branchId)) ? branchId : undefined,
+            customer: validCustomerId,
+            guestName: finalGuestName,
+            guestPhone: finalGuestPhone,
             guestEmail: guestEmail || req.user?.email || '',
-            date: date || new Date(),
+            date: resDate,
             timeSlot: slot,
             checkInTime: inTime,
             checkOutTime: outTime,
             guestCount: Number(guestCount) || 2,
             seatingSetup: seatingSetup || 'Standard',
             specialRequests: specialRequests || '',
-            table: (table && mongoose.Types.ObjectId.isValid(table)) ? table : undefined,
-            policyAccepted: policyAccepted !== undefined ? policyAccepted : true,
+            table: validTableId,
+            policyAccepted: policyAccepted !== undefined ? Boolean(policyAccepted) : true,
             paymentStatus: paymentStatus || 'Paid',
             paymentMethod: paymentMethod || 'UPI',
             paymentAmount: Number(paymentAmount) || 99,
@@ -138,7 +180,21 @@ export const createReservation = async (req, res) => {
             .populate('branch', 'name location')
             .populate('table', 'tableNumber capacity');
 
-        res.status(201).json(populatedRes);
+        // Create in-app notification for restaurant staff/admin
+        try {
+            if (restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) {
+                const Notification = (await import('../models/Notification.js')).default;
+                await Notification.create({
+                    restaurant: restaurantId,
+                    title: 'New Table Reservation',
+                    message: `${finalGuestName} reserved a table for ${Number(guestCount) || 2} guests at ${slot} (${seatingSetup || 'Standard'}). ₹${Number(paymentAmount) || 99} deposit paid.`,
+                    type: 'reservation',
+                    link: '/reservations'
+                });
+            }
+        } catch (notifErr) { }
+
+        res.status(201).json(populatedRes || reservation);
     } catch (error) {
         console.error('Reservation creation error:', error);
         res.status(400).json({ message: error.message });

@@ -84,12 +84,18 @@ const RestaurantDetails = () => {
         : 99;
 
     const handleBookTable = async (e) => {
-        e.preventDefault();
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+
         if (!isTableBookingAvailable) {
             toast.error('Table reservations are currently not available for this restaurant.');
             return;
         }
-        if (!bookingDate || !bookingTime) {
+        if (!bookingDate) {
+            toast.error('Please select a reservation date.');
+            return;
+        }
+        if (!bookingTime) {
             toast.error('Please select an hourly dining slot.');
             return;
         }
@@ -107,12 +113,15 @@ const RestaurantDetails = () => {
             formattedDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         } catch (err) { }
 
+        const targetRestaurantId = restaurant?._id || id;
+        const targetBranchId = selectedBranch || (branches?.[0]?._id || (typeof branches?.[0] === 'string' ? branches[0] : undefined));
+
         const reservationPayload = {
-            restaurant: id,
+            restaurant: targetRestaurantId,
             restaurantName: restaurant?.name || 'Restaurant',
-            branch: selectedBranch || (branches?.[0]?._id || branches?.[0]),
+            branch: targetBranchId,
             guestName: user?.name || 'Guest',
-            guestPhone: user?.phone || '9876543210',
+            guestPhone: user?.phoneNumber || user?.phone || '9876543210',
             guestEmail: user?.email || '',
             date: bookingDate,
             timeSlot: formattedTime,
@@ -120,7 +129,7 @@ const RestaurantDetails = () => {
             seatingSetup: bookingSeating,
             policyAccepted: true,
             paymentStatus: 'Paid',
-            paymentMethod: paymentMethod,
+            paymentMethod: paymentMethod || 'UPI',
             paymentAmount: bookingFee
         };
 
@@ -149,7 +158,8 @@ const RestaurantDetails = () => {
             toast.success(`Table booked for ${bookingSeating}! ₹${bookingFee} deposit confirmed.`);
         } catch (err) {
             console.error('Table booking error:', err);
-            toast.error(err?.response?.data?.message || 'Failed to complete reservation. Please try again.');
+            const errMsg = err?.response?.data?.message || err?.message || 'Failed to complete reservation. Please try again.';
+            toast.error(errMsg);
         } finally {
             setBookingLoading(false);
         }
@@ -665,7 +675,6 @@ const RestaurantDetails = () => {
                                             value={bookingDate}
                                             onChange={(e) => setBookingDate(e.target.value)}
                                             className="w-full px-3 py-2 border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white rounded-xl outline-none focus:border-red-500 text-sm"
-                                            required
                                         />
                                     </div>
                                     <div>
@@ -684,7 +693,6 @@ const RestaurantDetails = () => {
                                                 setPolicyAccepted(false);
                                             }}
                                             className="w-full px-3 py-2 border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white rounded-xl outline-none focus:border-red-500 text-sm font-semibold cursor-pointer"
-                                            required
                                         >
                                             <option value="">Select hourly dining slot...</option>
                                             {HOURLY_TIME_SLOTS.map(s => (
@@ -747,7 +755,6 @@ const RestaurantDetails = () => {
                                                     checked={policyAccepted}
                                                     onChange={(e) => setPolicyAccepted(e.target.checked)}
                                                     className="mt-0.5 w-4 h-4 rounded border-amber-400 text-red-600 focus:ring-red-500 cursor-pointer shrink-0"
-                                                    required
                                                 />
                                                 <span className="text-[11px] font-bold text-amber-950 dark:text-amber-100 leading-tight">
                                                     I agree that if I don't arrive within my reserved slot ({bookingTime}), restaurant offers will not be allowed for extra timing.
@@ -803,12 +810,22 @@ const RestaurantDetails = () => {
                                         </div>
                                     ) : (
                                         <button
-                                            type="submit"
-                                            disabled={bookingLoading || !isTableBookingAvailable || !bookingTime || !policyAccepted}
-                                            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm flex items-center justify-center gap-2"
+                                            type="button"
+                                            onClick={handleBookTable}
+                                            disabled={bookingLoading || !isTableBookingAvailable}
+                                            className={`w-full font-bold py-3.5 rounded-xl transition-all shadow-md active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                                                (!bookingTime || !policyAccepted)
+                                                    ? 'bg-red-500/80 hover:bg-red-600 text-white'
+                                                    : 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/30'
+                                            } ${bookingLoading ? 'opacity-80 cursor-wait' : ''}`}
                                         >
                                             {bookingLoading ? (
-                                                <span>Verifying ₹{bookingFee} Deposit & Booking...</span>
+                                                <span className="flex items-center gap-2">
+                                                    <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                                                    <span>Verifying ₹{bookingFee} Deposit & Booking...</span>
+                                                </span>
+                                            ) : !bookingTime ? (
+                                                <span>Select Time Slot to Book</span>
                                             ) : !policyAccepted ? (
                                                 <span>Tick Policy Checkbox to Book</span>
                                             ) : (
