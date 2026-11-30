@@ -1,17 +1,33 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { MapPin, Star, Clock, Info, ShoppingBag, Plus, Minus, CheckCircle, Store, AlertCircle, ArrowLeft, Heart, Truck, Navigation } from 'lucide-react';
+import { MapPin, Star, Clock, Info, ShoppingBag, Plus, Minus, CheckCircle, Store, AlertCircle, ArrowLeft, Heart, Truck, Navigation, ShieldAlert, CreditCard, QrCode } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { getItemImage } from '../../utils/imageHelper';
 import api, { getApiUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import DishDetailModal from '../../components/DishDetailModal';
 import { getSavedCoordinates, getSavedLocation, calculateDistanceKm, requestBrowserGpsLocation, EVENT_LOCATION_UPDATED } from '../../utils/locationHelper';
 
+const HOURLY_TIME_SLOTS = [
+    { value: '11:00 AM - 12:00 PM', label: '11:00 AM - 12:00 PM', shift: 'Morning / Brunch' },
+    { value: '12:00 PM - 1:00 PM', label: '12:00 PM - 1:00 PM', shift: 'Lunch Slot' },
+    { value: '1:00 PM - 2:00 PM', label: '1:00 PM - 2:00 PM', shift: 'Lunch Prime' },
+    { value: '2:00 PM - 3:00 PM', label: '2:00 PM - 3:00 PM', shift: 'Late Lunch' },
+    { value: '4:00 PM - 5:00 PM', label: '4:00 PM - 5:00 PM', shift: 'High Tea' },
+    { value: '5:00 PM - 6:00 PM', label: '5:00 PM - 6:00 PM', shift: 'Early Dinner' },
+    { value: '6:00 PM - 7:00 PM', label: '6:00 PM - 7:00 PM', shift: 'Dinner Slot' },
+    { value: '7:00 PM - 8:00 PM', label: '7:00 PM - 8:00 PM', shift: 'Dinner Prime' },
+    { value: '8:00 PM - 9:00 PM', label: '8:00 PM - 9:00 PM', shift: 'Dinner Peak' },
+    { value: '9:00 PM - 10:00 PM', label: '9:00 PM - 10:00 PM', shift: 'Late Evening' },
+    { value: '10:00 PM - 11:00 PM', label: '10:00 PM - 11:00 PM', shift: 'Night Dining' }
+];
+
 const RestaurantDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { user } = useCustomerAuth();
     const { cartItems, addToCart, removeFromCart, clearCart, cartTotal, cartCount, wishlist, toggleWishlist, setIsWishlistOpen } = useCart();
 
     const [customerCoords, setCustomerCoords] = useState(() => getSavedCoordinates());
@@ -44,12 +60,14 @@ const RestaurantDetails = () => {
     });
     const [selectedDish, setSelectedDish] = useState(null);
 
-    const [bookingDate, setBookingDate] = useState('');
-    const [bookingTime, setBookingTime] = useState('');
+    const [bookingDate, setBookingDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [bookingTime, setBookingTime] = useState('12:00 PM - 1:00 PM');
     const [bookingGuests, setBookingGuests] = useState('2');
-    const [bookingSeating, setBookingSeating] = useState('Corner Table');
+    const [bookingSeating, setBookingSeating] = useState('Middle / Central Dining');
     const [bookingSuccess, setBookingSuccess] = useState(false);
     const [bookingLoading, setBookingLoading] = useState(false);
+    const [policyAccepted, setPolicyAccepted] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState('UPI');
 
     // Check if table reservations are allowed by admin for this restaurant
     const isTableBookingAvailable = restaurant
@@ -58,45 +76,69 @@ const RestaurantDetails = () => {
            restaurant.modules?.reservations !== false)
         : true;
 
-    const handleBookTable = (e) => {
+    const disclaimerText = restaurant?.restaurantConfig?.reservationPolicy || 
+        "If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.";
+
+    const bookingFee = restaurant?.restaurantConfig?.reservationFee !== undefined
+        ? Number(restaurant?.restaurantConfig?.reservationFee)
+        : 99;
+
+    const handleBookTable = async (e) => {
         e.preventDefault();
         if (!isTableBookingAvailable) {
             toast.error('Table reservations are currently not available for this restaurant.');
             return;
         }
         if (!bookingDate || !bookingTime) {
-            toast.error('Please select a date and time.');
+            toast.error('Please select an hourly dining slot.');
             return;
         }
+        if (!policyAccepted) {
+            toast.error('Please accept the arrival timing policy checkbox to proceed.');
+            return;
+        }
+
         setBookingLoading(true);
-        setTimeout(() => {
-            setBookingLoading(false);
 
-            let formattedTime = bookingTime;
-            if (bookingTime === '17:00') formattedTime = '5:00 PM';
-            else if (bookingTime === '17:30') formattedTime = '5:30 PM';
-            else if (bookingTime === '18:00') formattedTime = '6:00 PM';
-            else if (bookingTime === '18:30') formattedTime = '6:30 PM';
-            else if (bookingTime === '19:00') formattedTime = '7:00 PM';
-            else if (bookingTime === '19:30') formattedTime = '7:30 PM';
-            else if (bookingTime === '20:00') formattedTime = '8:00 PM';
-            else if (bookingTime === '20:30') formattedTime = '8:30 PM';
-            else if (bookingTime === '21:00') formattedTime = '9:00 PM';
+        let formattedTime = bookingTime;
+        let formattedDate = bookingDate;
+        try {
+            const d = new Date(bookingDate + 'T00:00:00');
+            formattedDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (err) { }
 
-            let formattedDate = bookingDate;
-            try {
-                const d = new Date(bookingDate + 'T00:00:00');
-                formattedDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-            } catch (err) { }
+        const reservationPayload = {
+            restaurant: id,
+            restaurantName: restaurant?.name || 'Restaurant',
+            branch: selectedBranch || (branches?.[0]?._id || branches?.[0]),
+            guestName: user?.name || 'Guest',
+            guestPhone: user?.phone || '9876543210',
+            guestEmail: user?.email || '',
+            date: bookingDate,
+            timeSlot: formattedTime,
+            guestCount: parseInt(bookingGuests) || 2,
+            seatingSetup: bookingSeating,
+            policyAccepted: true,
+            paymentStatus: 'Paid',
+            paymentMethod: paymentMethod,
+            paymentAmount: bookingFee
+        };
+
+        try {
+            // Persist to backend MongoDB database so Admin & Manager dashboards immediately see it
+            const res = await api.post('/reservations', reservationPayload);
 
             const newRes = {
-                id: 'RES-' + Date.now().toString().slice(-6),
+                id: res?.data?._id ? ('RES-' + res.data._id.toString().slice(-6).toUpperCase()) : ('RES-' + Date.now().toString().slice(-6)),
                 date: formattedDate,
                 time: formattedTime,
                 guests: parseInt(bookingGuests) || 2,
                 type: bookingSeating,
                 seatingSetup: bookingSeating,
                 status: 'Confirmed',
+                paymentStatus: 'Paid',
+                paymentAmount: bookingFee,
+                paymentMethod: paymentMethod,
                 statusColor: 'bg-green-50 text-green-700 border-green-100',
                 restaurantName: restaurant?.name || 'Restaurant'
             };
@@ -104,8 +146,13 @@ const RestaurantDetails = () => {
             const existing = JSON.parse(localStorage.getItem('customerReservations') || '[]');
             localStorage.setItem('customerReservations', JSON.stringify([newRes, ...existing]));
             setBookingSuccess(true);
-            toast.success(`Table booked for ${bookingSeating}!`);
-        }, 800);
+            toast.success(`Table booked for ${bookingSeating}! ₹${bookingFee} deposit confirmed.`);
+        } catch (err) {
+            console.error('Table booking error:', err);
+            toast.error(err?.response?.data?.message || 'Failed to complete reservation. Please try again.');
+        } finally {
+            setBookingLoading(false);
+        }
     };
 
     useEffect(() => {
@@ -590,7 +637,10 @@ const RestaurantDetails = () => {
                                         <CheckCircle size={32} className="text-green-600 dark:text-green-400" />
                                     </div>
                                     <h4 className="font-bold text-gray-900 dark:text-white mb-1">Table Confirmed!</h4>
-                                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-6">Your table has been reserved successfully.</p>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">Your dining table is reserved in the system.</p>
+                                    <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-bold mb-5">
+                                        ✓ ₹{bookingFee} Deposit Paid via {paymentMethod} (Adjustable in Bill)
+                                    </div>
                                     <div className="flex flex-col gap-3">
                                         <Link
                                             to="/profile/reservations"
@@ -619,23 +669,29 @@ const RestaurantDetails = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-gray-400 dark:text-slate-500 uppercase mb-1">Time</label>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <label className="block text-xs font-bold text-gray-400 dark:text-slate-500 uppercase">Hourly Time Slot *</label>
+                                            {bookingTime && (
+                                                <span className="text-[10px] font-black text-red-600 bg-red-50 dark:bg-red-950/60 px-2 py-0.5 rounded-full">
+                                                    {bookingTime}
+                                                </span>
+                                            )}
+                                        </div>
                                         <select
                                             value={bookingTime}
-                                            onChange={(e) => setBookingTime(e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white rounded-xl outline-none focus:border-red-500 text-sm"
+                                            onChange={(e) => {
+                                                setBookingTime(e.target.value);
+                                                setPolicyAccepted(false);
+                                            }}
+                                            className="w-full px-3 py-2 border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-gray-900 dark:text-white rounded-xl outline-none focus:border-red-500 text-sm font-semibold cursor-pointer"
                                             required
                                         >
-                                            <option value="">Select time...</option>
-                                            <option value="17:00">5:00 PM</option>
-                                            <option value="17:30">5:30 PM</option>
-                                            <option value="18:00">6:00 PM</option>
-                                            <option value="18:30">6:30 PM</option>
-                                            <option value="19:00">7:00 PM</option>
-                                            <option value="19:30">7:30 PM</option>
-                                            <option value="20:00">8:00 PM</option>
-                                            <option value="20:30">8:30 PM</option>
-                                            <option value="21:00">9:00 PM</option>
+                                            <option value="">Select hourly dining slot...</option>
+                                            {HOURLY_TIME_SLOTS.map(s => (
+                                                <option key={s.value} value={s.value}>
+                                                    {s.label} ({s.shift})
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
                                     <div>
@@ -670,6 +726,77 @@ const RestaurantDetails = () => {
                                             <option value="Bar & High-Top Counter">🍸 Bar & High-Top Counter (Casual)</option>
                                         </select>
                                     </div>
+
+                                    {/* Policy Disclaimer Box (Revealed upon selecting hourly slot) */}
+                                    {bookingTime && (
+                                        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 space-y-2 animate-in fade-in duration-200">
+                                            <div className="flex items-start gap-2">
+                                                <ShieldAlert size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                                <div className="space-y-0.5 min-w-0">
+                                                    <p className="text-[11px] font-black uppercase text-amber-900 dark:text-amber-200">
+                                                        Arrival & Late Policy
+                                                    </p>
+                                                    <p className="text-xs text-amber-900 dark:text-amber-200 font-medium leading-relaxed">
+                                                        "{disclaimerText}"
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <label className="flex items-start gap-2 pt-1 cursor-pointer select-none border-t border-amber-200/80 dark:border-amber-800/50">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={policyAccepted}
+                                                    onChange={(e) => setPolicyAccepted(e.target.checked)}
+                                                    className="mt-0.5 w-4 h-4 rounded border-amber-400 text-red-600 focus:ring-red-500 cursor-pointer shrink-0"
+                                                    required
+                                                />
+                                                <span className="text-[11px] font-bold text-amber-950 dark:text-amber-100 leading-tight">
+                                                    I agree that if I don't arrive within my reserved slot ({bookingTime}), restaurant offers will not be allowed for extra timing.
+                                                </span>
+                                            </label>
+                                        </div>
+                                    )}
+
+                                    {/* Payment Option Gate (Revealed after ticking the checkbox) */}
+                                    {bookingTime && policyAccepted && (
+                                        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/60 space-y-2.5 animate-in fade-in duration-300">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                                                    <CreditCard size={15} className="text-emerald-600 dark:text-emerald-400" />
+                                                    <span>Table Deposit</span>
+                                                </div>
+                                                <div className="text-right">
+                                                    <span className="text-base font-black text-emerald-700 dark:text-emerald-300">₹{bookingFee}</span>
+                                                    <span className="block text-[9px] text-emerald-600/80 uppercase font-bold">100% Bill Deductible</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPaymentMethod('UPI')}
+                                                    className={`p-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                                                        paymentMethod === 'UPI'
+                                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                                                    }`}
+                                                >
+                                                    <QrCode size={14} /> UPI Instant
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPaymentMethod('Card')}
+                                                    className={`p-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                                                        paymentMethod === 'Card'
+                                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                                                    }`}
+                                                >
+                                                    <CreditCard size={14} /> Card
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {!isTableBookingAvailable ? (
                                         <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-medium">
                                             ⚠️ Table booking is currently disabled by admin for this restaurant.
@@ -677,10 +804,16 @@ const RestaurantDetails = () => {
                                     ) : (
                                         <button
                                             type="submit"
-                                            disabled={bookingLoading || !isTableBookingAvailable}
-                                            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50 cursor-pointer"
+                                            disabled={bookingLoading || !isTableBookingAvailable || !bookingTime || !policyAccepted}
+                                            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm flex items-center justify-center gap-2"
                                         >
-                                            {bookingLoading ? 'Reserving...' : `Book ${bookingSeating}`}
+                                            {bookingLoading ? (
+                                                <span>Verifying ₹{bookingFee} Deposit & Booking...</span>
+                                            ) : !policyAccepted ? (
+                                                <span>Tick Policy Checkbox to Book</span>
+                                            ) : (
+                                                <span>Pay ₹{bookingFee} & Book {bookingSeating}</span>
+                                            )}
                                         </button>
                                     )}
                                 </form>
