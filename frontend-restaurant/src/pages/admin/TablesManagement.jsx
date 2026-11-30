@@ -61,7 +61,8 @@ const TablesManagement = () => {
     const [formData, setFormData] = useState({
         tableNumber: '',
         capacity: 4,
-        branchId: ''
+        branchId: '',
+        seatingSetup: 'Middle / Central Dining'
     });
 
     const [confirmModal, setConfirmModal] = useState({
@@ -107,7 +108,8 @@ const TablesManagement = () => {
         setFormData({
             tableNumber: '',
             capacity: 4,
-            branchId: branches.length > 0 ? branches[0]._id : ''
+            branchId: branches.length > 0 ? branches[0]._id : '',
+            seatingSetup: 'Middle / Central Dining'
         });
         setIsModalOpen(true);
     };
@@ -434,6 +436,10 @@ const TablesManagement = () => {
                                         <Users size={16} className="text-gray-400 shrink-0" />
                                         <span>Capacity: <strong>{table.capacity} guests</strong></span>
                                     </div>
+
+                                    <div className="flex items-center gap-2 text-xs font-bold text-gray-700 bg-orange-50/70 p-2 rounded-xl border border-orange-200/60 dark:bg-orange-950/30 dark:text-orange-300 dark:border-orange-800/40">
+                                        <span className="truncate">{table.seatingSetup || '🍽️ Middle / Central Dining'}</span>
+                                    </div>
                                 </div>
 
                                 <div className="flex items-center gap-2 pt-3 mt-4 border-t border-gray-100 dark:border-slate-800">
@@ -494,6 +500,23 @@ const TablesManagement = () => {
                                     placeholder="e.g. 4, 6"
                                     min="1"
                                 />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Dining Setup & Seating Area</label>
+                                <select
+                                    value={formData.seatingSetup}
+                                    onChange={(e) => setFormData({ ...formData, seatingSetup: e.target.value })}
+                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
+                                    required
+                                >
+                                    <option value="Middle / Central Dining">🍽️ Middle / Central Dining (Main Hall)</option>
+                                    <option value="Corner Table">🛋️ Corner Table (Quiet & Secluded)</option>
+                                    <option value="Window Side Table">🪟 Window Side Table (Scenic View)</option>
+                                    <option value="Private Booth / Alcove">🍷 Private Booth / Alcove (Family Dining)</option>
+                                    <option value="Outdoor Patio / Terrace">🌿 Outdoor Patio / Terrace (Alfresco)</option>
+                                    <option value="Bar & High-Top Counter">🍸 Bar & High-Top Counter (Casual)</option>
+                                </select>
                             </div>
 
                             <div>

@@ -77,6 +77,7 @@ const WaiterFloorPlan = () => {
             rawId: String(t.tableNumber),
             status: displayStatus, 
             seats: t.capacity || 4, 
+            seatingSetup: t.seatingSetup || 'Middle / Central Dining',
             orders: order, 
             dbId: t._id 
         };
@@ -182,7 +183,10 @@ const WaiterFloorPlan = () => {
                             </div>
 
                             <div>
-                                <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-75">{t.seats} Seats</span>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-75">{t.seats} Seats</span>
+                                    <span className="text-[10px] font-bold opacity-80 truncate max-w-[100px]">{t.seatingSetup}</span>
+                                </div>
                                 <p className="text-xs font-bold mt-1 truncate">{t.status}</p>
                             </div>
 
@@ -206,7 +210,7 @@ const WaiterFloorPlan = () => {
                             </button>
                         </div>
                         <div className="py-4 space-y-3 overflow-y-auto max-h-[60vh]">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Current Status: <span className="font-bold text-slate-900 dark:text-white">{activeTable?.status}</span> · {activeTable?.seats} Seats</p>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Current Status: <span className="font-bold text-slate-900 dark:text-white">{activeTable?.status}</span> · {activeTable?.seats} Seats · <span className="text-emerald-600 dark:text-emerald-400 font-bold">{activeTable?.seatingSetup}</span></p>
                         {activeTable?.orders ? (
                             <div className="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 border border-slate-100 dark:border-slate-700 space-y-2">
                                 <div className="flex justify-between text-xs font-bold">

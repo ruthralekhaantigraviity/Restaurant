@@ -33,6 +33,10 @@ const tableSchema = new mongoose.Schema({
     customers: {
         type: Number,
         default: 0
+    },
+    seatingSetup: {
+        type: String,
+        default: 'Middle / Central Dining'
     }
 }, { timestamps: true });
 

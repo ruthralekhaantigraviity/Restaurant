@@ -349,8 +349,8 @@ const RestaurantDetails = () => {
                 })()}
             </div>
 
-            {/* Restaurant Info Card - Compact & Balanced for Mobile & Desktop */}
-            <div className="max-w-4xl mx-auto px-3 sm:px-6 -mt-8 sm:-mt-12 relative z-10">
+            {/* Restaurant Info Card - Full width & Balanced for Mobile & Desktop */}
+            <div className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 -mt-8 sm:-mt-12 relative z-10">
                 <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-800">
                     <div className="flex items-start justify-between gap-2.5 sm:gap-4">
                         <div className="flex items-start gap-2.5 sm:gap-4 min-w-0 text-left flex-1">
@@ -843,7 +843,7 @@ const RestaurantDetails = () => {
             {/* Sticky Cart Banner */}
             {cartItems.length > 0 && (
                 <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] z-50">
-                    <div className="max-w-6xl mx-auto flex items-center justify-between">
+                    <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto flex items-center justify-between">
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-12 bg-red-100 dark:bg-red-950/60 rounded-xl flex items-center justify-center text-red-600 dark:text-red-400 relative">
                                 <ShoppingBag size={24} />

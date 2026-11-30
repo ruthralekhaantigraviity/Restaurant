@@ -28,7 +28,7 @@ export const getTables = async (req, res) => {
 // @route   POST /api/tables
 // @access  Private (Admin/Manager)
 export const createTable = async (req, res) => {
-    const { tableNumber, capacity, branchId } = req.body;
+    const { tableNumber, capacity, branchId, seatingSetup } = req.body;
     try {
         let finalBranchId = branchId || req.user.branchId;
 
@@ -50,6 +50,7 @@ export const createTable = async (req, res) => {
             branchId: finalBranchId,
             tableNumber,
             capacity: capacity || 4,
+            seatingSetup: seatingSetup || 'Middle / Central Dining',
             status: 'Available'
         });
         res.status(201).json(table);
@@ -62,13 +63,15 @@ export const createTable = async (req, res) => {
 // @route   PUT /api/tables/:id/status
 // @access  Private
 export const updateTableStatus = async (req, res) => {
-    const { status, customers, activeOrder } = req.body;
+    const { status, customers, activeOrder, seatingSetup, capacity } = req.body;
     try {
         const table = await Table.findById(req.params.id);
         if (table) {
-            table.status = status || table.status;
+            if (status) table.status = status;
             if (customers !== undefined) table.customers = customers;
             if (activeOrder !== undefined) table.activeOrder = activeOrder;
+            if (seatingSetup) table.seatingSetup = seatingSetup;
+            if (capacity !== undefined) table.capacity = capacity;
             
             const updatedTable = await table.save();
             res.json(updatedTable);
