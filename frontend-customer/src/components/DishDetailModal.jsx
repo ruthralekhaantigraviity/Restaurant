@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { X, ShoppingBag, Heart, Star, Store, Plus, Minus, Sparkles } from 'lucide-react';
-import { getItemImage } from '../utils/imageHelper';
+import { X, ShoppingBag, Heart, Star, Store, Plus, Minus, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { getItemImage, getFallbackFoodImage } from '../utils/imageHelper';
 
 const DishDetailModal = ({
     dish,
@@ -35,20 +35,27 @@ const DishDetailModal = ({
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Dish Image Header */}
-                <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-slate-800 shrink-0 overflow-hidden">
-                    {imgSrc ? (
-                        <img
-                            src={imgSrc}
-                            alt={dish.name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                        />
-                    ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-orange-50 to-amber-50 dark:from-slate-800 dark:to-slate-900 text-[#FF5A1F]">
-                            <ShoppingBag size={40} className="opacity-50" />
-                            <span className="text-xs font-bold text-slate-400 mt-1.5">{dish.category || 'Specialty Dish'}</span>
-                        </div>
-                    )}
+                <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-slate-800 shrink-0 overflow-hidden flex items-center justify-center">
+                    {/* Underlying fallback icon in case network fails completely */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600">
+                        <UtensilsCrossed size={36} />
+                        <span className="text-[11px] font-bold mt-1 text-slate-400 dark:text-slate-500">{dish.category || 'Specialty Dish'}</span>
+                    </div>
+
+                    <img
+                        src={imgSrc || getFallbackFoodImage(dish)}
+                        alt={dish.name}
+                        loading="lazy"
+                        className="relative z-10 w-full h-full object-cover"
+                        onError={(e) => {
+                            const fallback = getFallbackFoodImage(dish);
+                            if (e.currentTarget.src !== fallback) {
+                                e.currentTarget.src = fallback;
+                            } else {
+                                e.currentTarget.style.display = 'none';
+                            }
+                        }}
+                    />
 
                     {/* Close & Wishlist Buttons */}
                     <button

@@ -39,6 +39,19 @@ const TablesManagement = () => {
     );
 
     const [qrMode, setQrMode] = useState('production');
+    const [lanIp, setLanIp] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const host = window.location.hostname;
+            if (host !== 'localhost' && host !== '127.0.0.1' && /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(host)) {
+                return host;
+            }
+            return localStorage.getItem('restosys_lan_ip') || '172.18.251.101';
+        }
+        return '172.18.251.101';
+    });
+    const [customerPort, setCustomerPort] = useState(() => {
+        return localStorage.getItem('restosys_customer_port') || '5175';
+    });
 
     // Modal states
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -153,17 +166,18 @@ const TablesManagement = () => {
 
         if (typeof window !== 'undefined') {
             const host = window.location.hostname;
-            // ONLY use localhost if explicitly running on a local development server
-            if (host === 'localhost' || host === '127.0.0.1') {
+            const isLocal = host === 'localhost' || host === '127.0.0.1' || /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(host);
+
+            if (isLocal) {
                 if (qrMode === 'network') {
-                    baseUrl = `http://${host}:5174`;
+                    const resolvedIp = (host !== 'localhost' && host !== '127.0.0.1') ? host : (lanIp || '172.18.251.101');
+                    baseUrl = `http://${resolvedIp}:${customerPort || '5175'}`;
                 } else if (qrMode === 'localhost') {
-                    baseUrl = 'http://localhost:5174';
+                    baseUrl = `http://localhost:${customerPort || '5175'}`;
                 } else {
                     baseUrl = PROD_CUSTOMER_APP_URL;
                 }
             } else {
-                // In production cloud / Vercel, ALWAYS point to the customer ordering app
                 baseUrl = PROD_CUSTOMER_APP_URL;
             }
         }
@@ -535,34 +549,63 @@ const TablesManagement = () => {
 
                             {/* Environment Switcher for Localhost / Phone Scanning, or Single Live Badge on Production */}
                             {isLocalhost ? (
-                                <div className="flex items-center justify-center gap-1 mt-2.5 mb-2.5 p-1 bg-white/95 rounded-xl border border-emerald-200/80 shadow-2xs">
-                                    <button
-                                        type="button"
-                                        onClick={() => setQrMode('localhost')}
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'localhost' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700'
-                                            }`}
-                                        title="Direct localhost test URL for desktop browser"
-                                    >
-                                        Localhost:5174
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setQrMode('network')}
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'network' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700'
-                                            }`}
-                                        title="Allows mobile phone on the same WiFi to scan and open"
-                                    >
-                                        WiFi / Phone
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setQrMode('production')}
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'production' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700'
-                                            }`}
-                                        title="Live Vercel Production QR Menu"
-                                    >
-                                        Production
-                                    </button>
+                                <div className="w-full flex flex-col items-center gap-2 mt-2 mb-2">
+                                    <div className="flex items-center justify-center gap-1 p-1 bg-white/95 rounded-xl border border-emerald-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => setQrMode('network')}
+                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'network' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 dark:text-slate-300'
+                                                }`}
+                                            title="Allows mobile phone on the same WiFi to scan and open"
+                                        >
+                                            WiFi / Phone
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQrMode('localhost')}
+                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'localhost' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 dark:text-slate-300'
+                                                }`}
+                                            title="Direct localhost test URL for desktop browser"
+                                        >
+                                            Localhost
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQrMode('production')}
+                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${qrMode === 'production' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 dark:text-slate-300'
+                                                }`}
+                                            title="Live Vercel Production QR Menu"
+                                        >
+                                            Production
+                                        </button>
+                                    </div>
+
+                                    {qrMode === 'network' && (
+                                        <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+                                            <span className="font-semibold">Phone IP:</span>
+                                            <input
+                                                type="text"
+                                                value={lanIp}
+                                                onChange={(e) => {
+                                                    setLanIp(e.target.value);
+                                                    localStorage.setItem('restosys_lan_ip', e.target.value);
+                                                }}
+                                                className="w-24 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 rounded px-1 py-0.5 border border-emerald-200 dark:border-emerald-800/60 focus:outline-none"
+                                                placeholder="172.18.251.101"
+                                            />
+                                            <span className="font-semibold">:</span>
+                                            <input
+                                                type="text"
+                                                value={customerPort}
+                                                onChange={(e) => {
+                                                    setCustomerPort(e.target.value);
+                                                    localStorage.setItem('restosys_customer_port', e.target.value);
+                                                }}
+                                                className="w-12 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 rounded px-1 py-0.5 border border-emerald-200 dark:border-emerald-800/60 focus:outline-none"
+                                                placeholder="5175"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 text-emerald-800 text-[11px] font-bold mt-2.5 mb-2.5 border border-emerald-200/80 shadow-2xs">
