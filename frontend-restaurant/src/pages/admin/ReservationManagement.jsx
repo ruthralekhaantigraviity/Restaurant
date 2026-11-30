@@ -145,8 +145,8 @@ const ReservationManagement = () => {
             try {
                 sessionStorage.setItem('restosys_reservations', JSON.stringify(rList));
                 sessionStorage.setItem('restosys_branches', JSON.stringify(bList));
-            } catch (_) {}
-            
+            } catch (_) { }
+
             if (bList.length > 0 && !formData.branch) {
                 setFormData(prev => ({ ...prev, branch: bList[0]._id }));
             }
@@ -165,7 +165,7 @@ const ReservationManagement = () => {
                         setExtensionFeeAmount(Number(cfgRes.data.restaurantConfig.reservationExtensionFee));
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
         } catch (error) {
             console.error('Failed to fetch data', error);
         } finally {
@@ -205,8 +205,8 @@ const ReservationManagement = () => {
         try {
             const finalData = {
                 ...formData,
-                timeSlot: formData.checkInTime && formData.checkOutTime 
-                    ? `${formData.checkInTime} - ${formData.checkOutTime}` 
+                timeSlot: formData.checkInTime && formData.checkOutTime
+                    ? `${formData.checkInTime} - ${formData.checkOutTime}`
                     : (formData.checkInTime || formData.timeSlot || '12:00')
             };
             await api.post('/reservations', finalData);
@@ -244,8 +244,8 @@ const ReservationManagement = () => {
     const filteredReservations = reservations.filter(r => {
         const rDateStr = r.date ? (typeof r.date === 'string' ? r.date.split('T')[0] : new Date(r.date).toISOString().split('T')[0]) : '';
         const matchesDate = !date || rDateStr === date;
-        const matchesSearch = (r.guestName || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
-                              (r.guestPhone || '').includes(searchQuery);
+        const matchesSearch = (r.guestName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (r.guestPhone || '').includes(searchQuery);
         return matchesDate && matchesSearch;
     });
 
@@ -276,7 +276,7 @@ const ReservationManagement = () => {
                         <ShieldAlert size={17} className="text-amber-600 dark:text-amber-400" />
                         <span>Policy & Fee Settings</span>
                     </button>
-                    <button 
+                    <button
                         onClick={() => {
                             const curTimes = getDynamicTimings(date);
                             setFormData(prev => ({
@@ -288,7 +288,7 @@ const ReservationManagement = () => {
                             }));
                             setIsModalOpen(true);
                         }}
-                        className="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-2 text-sm shadow-md shadow-green-900/10 cursor-pointer" 
+                        className="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-2 text-sm shadow-md shadow-green-900/10 cursor-pointer"
                         style={{ fontFamily: 'Outfit, sans-serif' }}
                     >
                         <Plus size={18} /> New Booking
@@ -300,20 +300,20 @@ const ReservationManagement = () => {
             <div className="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl shadow-xs border border-gray-100 dark:border-slate-700/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="relative flex-1 sm:max-w-md">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
-                    <input 
-                        type="text" 
-                        placeholder="Search name or phone..." 
-                        value={searchQuery} 
-                        onChange={(e) => setSearchQuery(e.target.value)} 
-                        className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-white focus:outline-none focus:border-green-500 transition-all" 
+                    <input
+                        type="text"
+                        placeholder="Search name or phone..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-white focus:outline-none focus:border-green-500 transition-all"
                     />
                 </div>
                 <div className="flex items-center gap-2 bg-gray-50 dark:bg-slate-700/50 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 shrink-0 self-start sm:self-auto">
                     <CalendarCheck size={16} className="text-gray-400 dark:text-slate-400 shrink-0" />
-                    <input 
-                        type="date" 
-                        value={date} 
-                        onChange={(e) => setDate(e.target.value)} 
+                    <input
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
                         className="bg-transparent text-sm text-gray-800 dark:text-white font-semibold focus:outline-none cursor-pointer"
                     />
                 </div>
@@ -326,7 +326,7 @@ const ReservationManagement = () => {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    
+
                     {/* Reservation List */}
                     <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col min-h-[600px] dark:bg-slate-900 dark:border-slate-800">
                         <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 dark:border-slate-800">
@@ -336,7 +336,7 @@ const ReservationManagement = () => {
                                 <span className="flex items-center gap-1.5 ml-3"><div className="w-2 h-2 rounded-full bg-green-500"></div> Seated</span>
                             </div>
                         </div>
-                        
+
                         <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-slate-800">
                             {filteredReservations.length === 0 ? (
                                 <div className="p-8 text-center text-gray-500 dark:text-slate-400">No reservations for this date.</div>
@@ -353,7 +353,7 @@ const ReservationManagement = () => {
                                                 </p>
                                             )}
                                         </div>
-                                        
+
                                         <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                             <div>
                                                 <div className="flex items-center gap-2 flex-wrap">
@@ -380,7 +380,7 @@ const ReservationManagement = () => {
                                                     {res.guestEmail && <span className="hidden sm:inline text-xs text-gray-400">({res.guestEmail})</span>}
                                                 </div>
                                             </div>
-                                            
+
                                             <div className="flex items-center gap-4">
                                                 <div className="text-right">
                                                     <span className={`inline-block px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wide border ${getStatusStyle(res.status)}`}>
@@ -390,17 +390,17 @@ const ReservationManagement = () => {
                                                         {res.table ? `Table ${res.table.tableNumber || res.table.number || ''}` : 'Unassigned'}
                                                     </p>
                                                 </div>
-                                                
+
                                                 {/* Actions */}
                                                 {(res.status === 'Confirmed' || res.status === 'Pending') && (
                                                     <div className="flex gap-2 transition-opacity">
-                                                        <button 
+                                                        <button
                                                             onClick={() => handleUpdateStatus(res._id, 'Seated')}
                                                             className="p-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors" title="Seat Guest"
                                                         >
                                                             <Check size={18} />
                                                         </button>
-                                                        <button 
+                                                        <button
                                                             onClick={() => handleUpdateStatus(res._id, 'Cancelled')}
                                                             className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors" title="Cancel Booking"
                                                         >
@@ -450,18 +450,18 @@ const ReservationManagement = () => {
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Guest Name</label>
-                                <input 
-                                    type="text" 
+                                <input
+                                    type="text"
                                     required
                                     value={formData.guestName}
-                                    onChange={(e) => setFormData({...formData, guestName: e.target.value})}
+                                    onChange={(e) => setFormData({ ...formData, guestName: e.target.value })}
                                     className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Phone Number</label>
-                                <input 
-                                    type="tel" 
+                                <input
+                                    type="tel"
                                     required
                                     maxLength={10}
                                     placeholder="10-digit mobile number"
@@ -469,17 +469,17 @@ const ReservationManagement = () => {
                                     onChange={(e) => {
                                         const clean = filterIndianMobile(e.target.value);
                                         if (e.target.value && !clean) toast.error('Mobile number must start with 6, 7, 8, or 9');
-                                        setFormData({...formData, guestPhone: clean});
+                                        setFormData({ ...formData, guestPhone: clean });
                                     }}
                                     className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-mono dark:bg-slate-950 dark:border-slate-800"
                                 />
                             </div>
-                            
+
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Reservation Date</label>
-                                    <input 
-                                        type="date" 
+                                    <input
+                                        type="date"
                                         required
                                         value={formData.date}
                                         onChange={(e) => handleBookingDateChange(e.target.value)}
@@ -488,12 +488,12 @@ const ReservationManagement = () => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Party Size</label>
-                                    <input 
-                                        type="number" 
-                                        min="1" 
+                                    <input
+                                        type="number"
+                                        min="1"
                                         required
                                         value={formData.guestCount}
-                                        onChange={(e) => setFormData({...formData, guestCount: Number(e.target.value)})}
+                                        onChange={(e) => setFormData({ ...formData, guestCount: Number(e.target.value) })}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
                                     />
                                 </div>
@@ -504,8 +504,8 @@ const ReservationManagement = () => {
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">
                                         Check-In Time <span className="text-[10px] text-green-600 font-semibold">(Dynamic)</span>
                                     </label>
-                                    <input 
-                                        type="time" 
+                                    <input
+                                        type="time"
                                         required
                                         value={formData.checkInTime}
                                         onChange={(e) => handleCheckInChange(e.target.value)}
@@ -516,8 +516,8 @@ const ReservationManagement = () => {
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">
                                         Check-Out Time <span className="text-[10px] text-gray-500 dark:text-slate-400">(Customizable)</span>
                                     </label>
-                                    <input 
-                                        type="time" 
+                                    <input
+                                        type="time"
                                         required
                                         value={formData.checkOutTime}
                                         onChange={(e) => handleCheckOutChange(e.target.value)}
@@ -529,9 +529,9 @@ const ReservationManagement = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Branch</label>
-                                    <select 
+                                    <select
                                         value={formData.branch}
-                                        onChange={(e) => setFormData({...formData, branch: e.target.value, table: ''})}
+                                        onChange={(e) => setFormData({ ...formData, branch: e.target.value, table: '' })}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
                                         required
                                     >
@@ -543,9 +543,9 @@ const ReservationManagement = () => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Table (Optional)</label>
-                                    <select 
+                                    <select
                                         value={formData.table}
-                                        onChange={(e) => setFormData({...formData, table: e.target.value})}
+                                        onChange={(e) => setFormData({ ...formData, table: e.target.value })}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
                                         disabled={!formData.branch}
                                     >
@@ -556,17 +556,17 @@ const ReservationManagement = () => {
                                     </select>
                                 </div>
                             </div>
-                            
+
                             <div className="pt-4 flex gap-3">
-                                <button 
-                                    type="button" 
+                                <button
+                                    type="button"
                                     onClick={() => setIsModalOpen(false)}
                                     className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors text-sm dark:text-slate-200"
                                 >
                                     Cancel
                                 </button>
-                                <button 
-                                    type="submit" 
+                                <button
+                                    type="submit"
                                     className="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm shadow-green-600/20 transition-colors text-sm"
                                 >
                                     Confirm Booking
@@ -590,7 +590,7 @@ const ReservationManagement = () => {
                                     <p className="text-xs text-gray-500 dark:text-slate-400">Configures customer table booking rules & advance fee.</p>
                                 </div>
                             </div>
-                            <button 
+                            <button
                                 onClick={() => setIsPolicyModalOpen(false)}
                                 className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg"
                             >

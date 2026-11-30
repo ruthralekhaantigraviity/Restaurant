@@ -26,7 +26,7 @@ const ManagerReservations = () => {
                 if (cfg.data.restaurantConfig.reservationFee !== undefined) setFeeAmount(Number(cfg.data.restaurantConfig.reservationFee));
                 if (cfg.data.restaurantConfig.reservationExtensionFee !== undefined) setExtensionFeeAmount(Number(cfg.data.restaurantConfig.reservationExtensionFee));
             }
-        } catch (_) {}
+        } catch (_) { }
     };
 
     const handleSaveRates = async (e) => {
@@ -362,7 +362,7 @@ const ManagerReservations = () => {
                                     <p className="text-xs text-gray-500 dark:text-slate-400">Manage booking deposit, extension rates & policy.</p>
                                 </div>
                             </div>
-                            <button 
+                            <button
                                 onClick={() => setIsRateModalOpen(false)}
                                 className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg cursor-pointer"
                             >

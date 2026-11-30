@@ -68,7 +68,7 @@ const Reservations = () => {
     const [selectedRestaurantId, setSelectedRestaurantId] = useState('');
     const [branches, setBranches] = useState([]);
     const [selectedBranchId, setSelectedBranchId] = useState('');
-    
+
     // Form state
     const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
     const [time, setTime] = useState('12:00 PM - 1:00 PM');
@@ -140,7 +140,7 @@ const Reservations = () => {
                     setRestaurantConfig(res.data);
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }, [api, selectedRestaurantId]);
 
     useEffect(() => {
@@ -156,14 +156,14 @@ const Reservations = () => {
     // Check if table reservations are enabled by the admin for this restaurant
     const isTableBookingAvailable = selectedRestaurant
         ? (selectedRestaurant.features?.tableReservations !== false &&
-           selectedRestaurant.posConfig?.tablesEnabled !== false &&
-           selectedRestaurant.modules?.reservations !== false)
+            selectedRestaurant.posConfig?.tablesEnabled !== false &&
+            selectedRestaurant.modules?.reservations !== false)
         : true;
 
     const currentSeatingObj = SEATING_SETUPS.find(s => s.id === seatingSetup) || SEATING_SETUPS[0];
 
-    const disclaimerText = restaurantConfig?.reservationPolicy || 
-        selectedRestaurant?.restaurantConfig?.reservationPolicy || 
+    const disclaimerText = restaurantConfig?.reservationPolicy ||
+        selectedRestaurant?.restaurantConfig?.reservationPolicy ||
         "If you don't arrive within your reserved time slot, restaurant offers and discounts will not be allowed for extra timing or delayed seating.";
 
     const bookingFee = restaurantConfig?.reservationFee !== undefined
@@ -206,7 +206,7 @@ const Reservations = () => {
         try {
             const d = new Date(date + 'T00:00:00');
             formattedDate = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-        } catch (_) {}
+        } catch (_) { }
 
         const reservationPayload = {
             restaurant: selectedRestaurantId,
@@ -270,7 +270,7 @@ const Reservations = () => {
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-1">Table Reserved!</h1>
                     <p className="text-slate-500 mb-6 text-sm">Your dining setup is confirmed. We look forward to hosting you.</p>
-                    
+
                     <div className="bg-slate-50 rounded-2xl p-5 mb-6 text-left border border-slate-200/80 space-y-3.5 text-xs sm:text-sm">
                         <div className="flex items-center gap-3">
                             <div className="w-9 h-9 bg-white rounded-xl flex items-center justify-center text-orange-500 shadow-2xs shrink-0">
@@ -325,9 +325,9 @@ const Reservations = () => {
                             </div>
                         </div>
                     </div>
-                    
+
                     <div className="flex flex-col sm:flex-row items-center gap-3">
-                        <Link 
+                        <Link
                             to="/profile?tab=reservations"
                             className="w-full bg-[#FF5A1F] hover:bg-[#e04f1a] text-white font-bold py-3 sm:py-3.5 rounded-xl transition-all shadow-md shadow-[#FF5A1F]/20 active:scale-98 text-xs sm:text-sm text-center"
                         >
@@ -353,9 +353,9 @@ const Reservations = () => {
         <div className="bg-slate-50 min-h-[85vh] pb-24">
             {/* Header Banner */}
             <div className="bg-slate-950 text-white pt-6 pb-12 sm:py-16 px-4 relative overflow-hidden">
-                <img 
-                    src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2000&auto=format&fit=crop" 
-                    alt="Restaurant Interior" 
+                <img
+                    src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2000&auto=format&fit=crop"
+                    alt="Restaurant Interior"
                     className="absolute inset-0 w-full h-full object-cover opacity-25"
                 />
                 <div className="max-w-4xl mx-auto relative z-10 text-center">
@@ -373,7 +373,7 @@ const Reservations = () => {
 
             <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 -mt-6 sm:-mt-10 relative z-20">
                 <form onSubmit={handleReserve} className="bg-white rounded-3xl p-5 sm:p-8 shadow-xl border border-slate-100">
-                    
+
                     {/* Restaurant Outlet Selection */}
                     <div className="mb-6 pb-6 border-b border-slate-100">
                         <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
@@ -431,11 +431,10 @@ const Reservations = () => {
                                     <div
                                         key={s.id}
                                         onClick={() => setSeatingSetup(s.id)}
-                                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 text-left ${
-                                            isSelected
-                                                ? 'bg-orange-50/70 border-[#FF5A1F] ring-2 ring-[#FF5A1F]/30 shadow-xs scale-101'
-                                                : 'bg-white border-slate-200 hover:border-orange-200 hover:bg-slate-50/60'
-                                        }`}
+                                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 text-left ${isSelected
+                                            ? 'bg-orange-50/70 border-[#FF5A1F] ring-2 ring-[#FF5A1F]/30 shadow-xs scale-101'
+                                            : 'bg-white border-slate-200 hover:border-orange-200 hover:bg-slate-50/60'
+                                            }`}
                                     >
                                         <span className="text-2xl shrink-0 mt-0.5">{s.icon}</span>
                                         <div className="min-w-0">
@@ -459,13 +458,13 @@ const Reservations = () => {
                             <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider flex items-center gap-1.5">
                                 <Users size={14} className="text-[#FF5A1F]" /> Party Size
                             </label>
-                            <select 
+                            <select
                                 value={guests}
                                 onChange={(e) => setGuests(e.target.value)}
                                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs sm:text-sm text-slate-900 outline-none focus:border-[#FF5A1F] focus:bg-white transition-colors cursor-pointer"
                                 required
                             >
-                                {[1,2,3,4,5,6,7,8,10,12,'12+'].map(num => (
+                                {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, '12+'].map(num => (
                                     <option key={num} value={num}>{num} {num === 1 ? 'Guest' : 'Guests'}</option>
                                 ))}
                             </select>
@@ -476,7 +475,7 @@ const Reservations = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider flex items-center gap-1.5">
                                 <Calendar size={14} className="text-[#FF5A1F]" /> Dining Date
                             </label>
-                            <input 
+                            <input
                                 type="date"
                                 value={date}
                                 onChange={(e) => setDate(e.target.value)}
@@ -546,55 +545,55 @@ const Reservations = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                             <div>
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
-                                <input 
-                                    type="text" 
-                                    value={firstName} 
+                                <input
+                                    type="text"
+                                    value={firstName}
                                     onChange={(e) => setFirstName(e.target.value)}
-                                    placeholder="e.g. John" 
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold" 
-                                    required 
+                                    placeholder="e.g. John"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold"
+                                    required
                                 />
                             </div>
                             <div>
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Last Name</label>
-                                <input 
-                                    type="text" 
-                                    value={lastName} 
+                                <input
+                                    type="text"
+                                    value={lastName}
                                     onChange={(e) => setLastName(e.target.value)}
-                                    placeholder="e.g. Doe" 
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold" 
+                                    placeholder="e.g. Doe"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold"
                                 />
                             </div>
                             <div>
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">10-Digit Mobile Number *</label>
-                                <input 
-                                    type="tel" 
-                                    inputMode="numeric" 
-                                    maxLength={10} 
+                                <input
+                                    type="tel"
+                                    inputMode="numeric"
+                                    maxLength={10}
                                     value={phone}
                                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                                    placeholder="e.g. 9876543210" 
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold font-mono" 
-                                    required 
+                                    placeholder="e.g. 9876543210"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold font-mono"
+                                    required
                                 />
                             </div>
                             <div>
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
-                                <input 
-                                    type="email" 
+                                <input
+                                    type="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="e.g. john@example.com" 
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold" 
+                                    placeholder="e.g. john@example.com"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm font-semibold"
                                 />
                             </div>
                             <div className="sm:col-span-2">
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Special Dining Requests (Optional)</label>
-                                <textarea 
-                                    rows="2" 
+                                <textarea
+                                    rows="2"
                                     value={specialRequests}
                                     onChange={(e) => setSpecialRequests(e.target.value)}
-                                    placeholder="e.g. Birthday celebration, anniversary, high chair needed, dietary allergies" 
+                                    placeholder="e.g. Birthday celebration, anniversary, high chair needed, dietary allergies"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#FF5A1F] focus:bg-white text-xs sm:text-sm resize-none"
                                 />
                             </div>
@@ -669,11 +668,10 @@ const Reservations = () => {
                                     <button
                                         type="button"
                                         onClick={() => setPaymentMethod('UPI')}
-                                        className={`p-3.5 rounded-xl border-2 flex items-center gap-3 text-left transition-all cursor-pointer ${
-                                            paymentMethod === 'UPI'
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25'
-                                                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
-                                        }`}
+                                        className={`p-3.5 rounded-xl border-2 flex items-center gap-3 text-left transition-all cursor-pointer ${paymentMethod === 'UPI'
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25'
+                                            : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                                            }`}
                                     >
                                         <div className={`p-2 rounded-lg ${paymentMethod === 'UPI' ? 'bg-white/20' : 'bg-emerald-50 text-emerald-600'}`}>
                                             <QrCode size={20} />
@@ -687,11 +685,10 @@ const Reservations = () => {
                                     <button
                                         type="button"
                                         onClick={() => setPaymentMethod('Card')}
-                                        className={`p-3.5 rounded-xl border-2 flex items-center gap-3 text-left transition-all cursor-pointer ${
-                                            paymentMethod === 'Card'
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25'
-                                                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
-                                        }`}
+                                        className={`p-3.5 rounded-xl border-2 flex items-center gap-3 text-left transition-all cursor-pointer ${paymentMethod === 'Card'
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25'
+                                            : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                                            }`}
                                     >
                                         <div className={`p-2 rounded-lg ${paymentMethod === 'Card' ? 'bg-white/20' : 'bg-emerald-50 text-emerald-600'}`}>
                                             <CreditCard size={20} />
@@ -707,7 +704,7 @@ const Reservations = () => {
                     )}
 
                     {/* Submit Button */}
-                    <button 
+                    <button
                         type="submit"
                         disabled={isSubmitting || !isTableBookingAvailable || !time || !policyAccepted}
                         className="w-full bg-[#FF5A1F] hover:bg-[#e04f1a] text-white font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 shadow-lg shadow-[#FF5A1F]/25 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm"
@@ -726,7 +723,7 @@ const Reservations = () => {
                             </>
                         )}
                     </button>
-                    
+
                     <p className="text-center text-xs text-slate-400 mt-4">
                         Instant table confirmation · Deposit auto-adjusted in dining bill · Powered by FoodNest
                     </p>
