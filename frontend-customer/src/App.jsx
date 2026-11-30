@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import CustomerProtectedRoute from './components/CustomerProtectedRoute';
 import CustomerLayout from './layouts/CustomerLayout';
 import ScrollToTop from './components/ScrollToTop';
@@ -17,6 +17,45 @@ import ReservationHistory from './pages/customer/ReservationHistory';
 import CustomerOrderTracking from './pages/customer/CustomerOrderTracking';
 import CustomerAuthPage from './pages/CustomerAuthPage';
 import toast, { Toaster } from 'react-hot-toast';
+import { isMobileApp } from './utils/platformHelper';
+import { useCustomerAuth } from './context/CustomerAuthContext';
+
+// Zomato-style Mobile App Root: No landing page on mobile.
+// If not authenticated -> direct login/register. If authenticated -> directly into food menu/ordering.
+const MobileHomeRoute = () => {
+  const { user, loading } = useCustomerAuth();
+  const isMobile = isMobileApp();
+
+  if (isMobile) {
+    if (loading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#070b14]">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#FF5A1F]"></div>
+        </div>
+      );
+    }
+    if (!user) {
+      return <CustomerAuthPage />;
+    }
+    return <Navigate to="/menu" replace />;
+  }
+
+  // Web Browser: Standard landing page
+  return <Explore />;
+};
+
+// Gate /explore for mobile app: redirect to menu or login so marketing landing page is never shown on mobile
+const MobileExploreRoute = () => {
+  const { user, loading } = useCustomerAuth();
+  const isMobile = isMobileApp();
+
+  if (isMobile) {
+    if (loading) return null;
+    if (!user) return <Navigate to="/customer/login" replace />;
+    return <Navigate to="/menu" replace />;
+  }
+  return <Explore />;
+};
 
 function App() {
   // Strictly protect website inside content from being copied
@@ -52,8 +91,8 @@ function App() {
       <Routes>
         {/* Main Customer Layout with Navbar & Footer */}
         <Route path="/" element={<CustomerLayout />}>
-          <Route index element={<Explore />} />
-          <Route path="explore" element={<Explore />} />
+          <Route index element={<MobileHomeRoute />} />
+          <Route path="explore" element={<MobileExploreRoute />} />
           <Route path="menu" element={<Menu />} />
           <Route path="restaurants" element={<Restaurants />} />
           <Route path="outlets" element={<Restaurants />} />

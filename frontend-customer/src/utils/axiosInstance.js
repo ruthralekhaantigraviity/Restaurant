@@ -2,12 +2,32 @@ import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
 
 export const PROD_API_URL = 'https://restaurant-1-7400.onrender.com/api';
+export const LOCAL_LAN_API_URL = 'http://172.18.251.101:5000/api';
 
 /**
- * Checks whether the current runtime is a local development environment:
- * localhost, 127.0.0.1, 0.0.0.0, or local LAN IP addresses (192.168.x, 10.x, etc.)
+ * Checks if running as a native mobile app (Capacitor Android/iOS)
+ */
+export const isNativeMobileApp = () => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+        Capacitor.isNativePlatform() ||
+        window.Capacitor?.isNativePlatform?.() ||
+        window.location.protocol === 'capacitor:' ||
+        window.location.protocol === 'ionic:' ||
+        window.location.search.includes('mobile_app=true') ||
+        localStorage.getItem('foodnest_force_mobile_app') === 'true'
+    );
+};
+
+/**
+ * Checks whether the current runtime is a local browser development environment.
+ * IMPORTANT: Native mobile apps (Capacitor) run on Android where hostname is 'localhost',
+ * but the mobile device itself does NOT run the backend, so isLocalEnvironment must be false for mobile apps!
  */
 export const isLocalEnvironment = (hostname = '') => {
+    if (isNativeMobileApp()) {
+        return false;
+    }
     if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) {
         return true;
     }
@@ -42,39 +62,31 @@ export const isLocalEnvironment = (hostname = '') => {
 };
 
 export const getApiUrl = () => {
-    // 1. Local Development (localhost / 127.0.0.1 / local LAN)
-    // Strictly routes to local port 5000 backend; NEVER connects or fails over to cloud/Render/Vercel
-    if (isLocalEnvironment()) {
-        if (typeof window !== 'undefined') {
-            try {
-                if (window.sessionStorage) {
-                    sessionStorage.removeItem('foodnest_api_failover');
-                }
-                if (window.localStorage) {
-                    localStorage.removeItem('foodnest_api_failover');
-                    localStorage.removeItem('use_cloud_backend');
-                    const customUrl = window.localStorage.getItem('foodnest_api_url') || window.localStorage.getItem('restosys_api_url');
-                    if (customUrl && (customUrl.includes('vercel.app') || customUrl.includes('onrender.com'))) {
-                        localStorage.removeItem('foodnest_api_url');
-                        localStorage.removeItem('restosys_api_url');
-                    }
-                }
-            } catch (_) {}
-        }
+    // 1. Explicit user preference stored in storage
+    if (typeof window !== 'undefined') {
+        const failover = sessionStorage.getItem('foodnest_api_failover');
+        if (failover) return failover;
 
+        const customUrl = localStorage.getItem('foodnest_api_url') || localStorage.getItem('restosys_api_url');
+        if (customUrl) return customUrl;
+    }
+
+    // 2. Native Mobile App:
+    // By default uses the live cloud backend (accessible from any phone on WiFi or mobile data).
+    // Automatically fails over to LOCAL_LAN_API_URL or vice-versa on network failure.
+    if (isNativeMobileApp()) {
+        return PROD_API_URL;
+    }
+
+    // 3. Desktop / Web Local Development:
+    if (isLocalEnvironment()) {
         if (typeof window !== 'undefined' && window.location && window.location.hostname && window.location.hostname !== '0.0.0.0') {
             return `http://${window.location.hostname}:5000/api`;
         }
         return 'http://localhost:5000/api';
     }
 
-    // 2. Custom override if explicitly configured for self-hosted non-cloud server
-    if (typeof window !== 'undefined' && window.localStorage) {
-        const customUrl = window.localStorage.getItem('foodnest_api_url') || window.localStorage.getItem('restosys_api_url');
-        if (customUrl) return customUrl;
-    }
-
-    // 3. Deployed production cloud environment with VITE_API_URL
+    // 4. Deployed web environment
     if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) {
         let envUrl = String(import.meta.env.VITE_API_URL).trim();
         if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
@@ -84,7 +96,6 @@ export const getApiUrl = () => {
         }
     }
 
-    // 4. Default fast direct connection to live production cloud API
     return PROD_API_URL;
 };
 
@@ -118,7 +129,7 @@ api.interceptors.request.use(
     (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle automatic failover and cold-start retries
+// Response interceptor to handle automatic failover, cold-start retries, and unauthorized redirects
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
@@ -127,27 +138,41 @@ api.interceptors.response.use(
         const isTimeout = error.code === 'ECONNABORTED' || (error.message && error.message.toLowerCase().includes('timeout'));
         const isNetworkDown = !error.response || error.code === 'ERR_NETWORK' || isTimeout;
         const isColdStart = status === 502 || status === 503 || status === 504 || isNetworkDown;
-        const isLocal = isLocalEnvironment();
 
-        // Failover to production API ONLY when deployed on cloud and NEVER on local development!
-        if (config && !isLocal && (isNetworkDown || isTimeout)) {
+        // Auto failover on network drops or unreachable servers (e.g. mobile app or cloud cold starts)
+        if (config && (isNetworkDown || isTimeout) && !config._failoverAttempted) {
+            config._failoverAttempted = true;
             const currentBase = config.baseURL || '';
-            if (currentBase !== PROD_API_URL) {
-                console.warn('Backend is unreachable or timed out, automatically switching to production API:', PROD_API_URL);
-                config.baseURL = PROD_API_URL;
+            const alternateUrl = currentBase.includes('onrender.com') ? LOCAL_LAN_API_URL : PROD_API_URL;
+
+            if (currentBase !== alternateUrl) {
+                console.warn(`[Network Failover] Switching backend from ${currentBase} to ${alternateUrl}`);
+                config.baseURL = alternateUrl;
                 if (typeof window !== 'undefined' && window.sessionStorage) {
-                    window.sessionStorage.setItem('foodnest_api_failover', PROD_API_URL);
+                    sessionStorage.setItem('foodnest_api_failover', alternateUrl);
                 }
                 return axios(config);
             }
         }
 
-        // Exponential backoff retry on cold start (up to 3 retries) against the configured backend URL
-        if (config && isColdStart && (!config._retryCount || config._retryCount < 3)) {
+        // Exponential backoff retry on cold start
+        if (config && isColdStart && (!config._retryCount || config._retryCount < 2)) {
             config._retryCount = (config._retryCount || 0) + 1;
-            const backoffMs = Math.min(config._retryCount * 1500 + 1000, 5000);
+            const backoffMs = Math.min(config._retryCount * 1200 + 800, 3000);
             await new Promise((resolve) => setTimeout(resolve, backoffMs));
             return api.request(config);
+        }
+
+        if (status === 401 && typeof window !== 'undefined') {
+            const path = window.location.pathname;
+            const isLoginRoute = path === '/login' || path === '/register' || path === '/customer/login' || path === '/customer/register';
+            const isAuthEndpoint = config && config.url && (config.url.includes('/auth/login') || config.url.includes('/auth/register'));
+
+            if (!isLoginRoute && !isAuthEndpoint) {
+                localStorage.removeItem('restosys_customer_user');
+                localStorage.removeItem('token');
+                window.location.href = '/customer/login';
+            }
         }
 
         return Promise.reject(error);

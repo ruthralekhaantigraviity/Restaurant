@@ -371,10 +371,20 @@ export const loginUser = async (req, res) => {
         }
 
         const normalizedEmail = String(email).trim().toLowerCase();
-        let user = await User.findOne({ email: normalizedEmail });
+        let user = await User.findOne({
+            $or: [
+                { email: normalizedEmail },
+                { phoneNumber: normalizedEmail }
+            ]
+        });
         if (!user) {
             const escaped = normalizedEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-            user = await User.findOne({ email: { $regex: `^${escaped}$`, $options: 'i' } });
+            user = await User.findOne({
+                $or: [
+                    { email: { $regex: `^${escaped}$`, $options: 'i' } },
+                    { phoneNumber: escaped }
+                ]
+            });
         }
 
         const cleanPassword = String(password).trim();

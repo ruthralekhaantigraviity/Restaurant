@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, User, UtensilsCrossed, Heart, CalendarDays,
     ShoppingBag, MapPin, ChevronDown, Clock, ChevronRight,
-    Navigation, Menu, Bell
+    Navigation, Menu, Bell, Store
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCart } from '../context/CartContext';
@@ -15,6 +15,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import { getSavedLocation, EVENT_LOCATION_UPDATED } from '../utils/locationHelper';
 import defaultApi from '../utils/axiosInstance';
 import { Capacitor } from '@capacitor/core';
+import { isMobileApp } from '../utils/platformHelper';
 
 const CustomerLayout = () => {
     const { user, api } = useCustomerAuth();
@@ -29,8 +30,9 @@ const CustomerLayout = () => {
 
     const location = useLocation();
     const navigate = useNavigate();
-    const isLandingPage = location.pathname === '/' || location.pathname === '/explore';
-    const isNative = typeof window !== 'undefined' && (Capacitor.isNativePlatform() || window.Capacitor?.isNativePlatform?.());
+    const isMobile = isMobileApp();
+    const isLandingPage = !isMobile && (location.pathname === '/' || location.pathname === '/explore');
+    const isNative = isMobile;
 
     // Current section title for top header breadcrumb
     const currentTab = new URLSearchParams(location.search).get('tab') || 'profile';
@@ -134,7 +136,7 @@ const CustomerLayout = () => {
                                 <ArrowLeft size={16} className="text-slate-700 dark:text-slate-200 stroke-[2.2]" />
                             </button>
 
-                            <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0 group ml-0.5">
+                            <Link to={isMobile ? "/menu" : "/"} className="flex items-center gap-1.5 sm:gap-2 shrink-0 group ml-0.5">
                                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-md shadow-[#FF5A1F]/25 group-hover:scale-105 transition-transform shrink-0">
                                     <UtensilsCrossed size={17} className="stroke-[2.2]" />
                                 </div>
@@ -322,27 +324,27 @@ const CustomerLayout = () => {
                 <Outlet />
             </main>
 
-            {/* Mobile Bottom Navigation (Persistent native app bar with active indicator and safe-area support) */}
-            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors duration-200">
+            {/* Mobile Bottom Navigation (Zomato-style: Food Delivery, Restaurants, Dine In, Orders, Profile) */}
+            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-2 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors duration-200">
                 <Link
-                    to="/explore"
-                    className={`flex flex-col items-center transition-colors ${location.pathname === '/' || location.pathname === '/explore'
+                    to="/menu"
+                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/menu') || (isMobile && (location.pathname === '/' || location.pathname === '/explore'))
                         ? 'text-[#FF5A1F]'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <UtensilsCrossed size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Explore</span>
+                    <span className="text-[10px] font-bold mt-1">Food</span>
                 </Link>
                 <Link
-                    to="/menu"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/menu')
+                    to="/restaurants"
+                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/restaurants') || location.pathname.startsWith('/outlets')
                         ? 'text-[#FF5A1F]'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
-                    <ShoppingBag size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Menu</span>
+                    <Store size={19} className="stroke-[2.2]" />
+                    <span className="text-[10px] font-bold mt-1">Dining</span>
                 </Link>
                 <Link
                     to="/reservations"
@@ -355,18 +357,28 @@ const CustomerLayout = () => {
                     <span className="text-[10px] font-bold mt-1">Dine In</span>
                 </Link>
                 <Link
-                    to="/profile"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile')
+                    to="/profile?tab=orders"
+                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile') && currentTab === 'orders'
+                        ? 'text-[#FF5A1F]'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                        }`}
+                >
+                    <Clock size={19} className="stroke-[2.2]" />
+                    <span className="text-[10px] font-bold mt-1">Orders</span>
+                </Link>
+                <Link
+                    to="/profile?tab=profile"
+                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile') && currentTab !== 'orders'
                         ? 'text-[#FF5A1F]'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
                         }`}
                 >
                     <User size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Account</span>
+                    <span className="text-[10px] font-bold mt-1">Profile</span>
                 </Link>
             </div>
 
-            {!isLandingPage && !location.pathname.startsWith('/profile') && !location.pathname.startsWith('/dashboard') && (
+            {!isMobile && !isLandingPage && !location.pathname.startsWith('/profile') && !location.pathname.startsWith('/dashboard') && (
                 <footer className="bg-slate-950 text-slate-300 py-12 border-t border-slate-800">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
                         <div className="space-y-3.5">

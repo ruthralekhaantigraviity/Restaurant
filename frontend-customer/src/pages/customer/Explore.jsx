@@ -27,7 +27,18 @@ export default function Explore() {
   const navigate = useNavigate();
   const { cartCount, addToCart, wishlist, toggleWishlist, setIsCartOpen } = useCart();
   const { user, api, logout } = useCustomerAuth();
-  const isNative = typeof window !== 'undefined' && (Capacitor.isNativePlatform() || window.Capacitor?.isNativePlatform?.());
+  const isNative = typeof window !== 'undefined' && (Capacitor.isNativePlatform() || window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:' || window.location.search.includes('mobile_app=true') || localStorage.getItem('foodnest_force_mobile_app') === 'true');
+
+  // Mobile App (Zomato style): Never show landing page in mobile app
+  useEffect(() => {
+    if (isNative) {
+      if (!user) {
+        navigate('/customer/login', { replace: true });
+      } else {
+        navigate('/menu', { replace: true });
+      }
+    }
+  }, [isNative, user, navigate]);
 
   // State (Initialized cleanly with cached fallback for instant rendering)
   const [restaurants, setRestaurants] = useState(() => {
