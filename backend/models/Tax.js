@@ -1,6 +1,11 @@
 import mongoose from 'mongoose';
 
 const taxSchema = new mongoose.Schema({
+    restaurantId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Restaurant',
+        index: true,
+    },
     name: {
         type: String,
         required: true,

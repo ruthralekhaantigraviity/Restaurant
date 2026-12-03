@@ -571,7 +571,22 @@ export const autoAssignDeliveryPartner = async (req, res) => {
         if (!order.deliveryOtp) {
             order.deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
         }
-        order.deliveryDistance = Math.floor(Math.random() * 6) + 1; // 1-7 km mock
+        if (!order.deliveryDistance || Number(order.deliveryDistance) <= 0) {
+            const restLoc = order.restaurantLocation || settings.location;
+            const custLoc = order.customerLocation;
+            if (restLoc?.latitude && restLoc?.longitude && custLoc?.latitude && custLoc?.longitude) {
+                const R = 6371;
+                const dLat = (Number(custLoc.latitude) - Number(restLoc.latitude)) * Math.PI / 180;
+                const dLon = (Number(custLoc.longitude) - Number(restLoc.longitude)) * Math.PI / 180;
+                const a = Math.sin(dLat / 2) ** 2 +
+                    Math.cos(Number(restLoc.latitude) * Math.PI / 180) * Math.cos(Number(custLoc.latitude) * Math.PI / 180) *
+                    Math.sin(dLon / 2) ** 2;
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                order.deliveryDistance = Number((R * c).toFixed(1));
+            } else {
+                order.deliveryDistance = 0;
+            }
+        }
         
         let fee = settings.baseFee || 30;
         const dist = order.deliveryDistance;

@@ -5,7 +5,15 @@ import Tax from '../models/Tax.js';
 // @access  Private
 export const getTaxes = async (req, res) => {
     try {
-        const taxes = await Tax.find({}).sort({ createdAt: -1 });
+        const filter = {};
+        if (req.user?.restaurantId) {
+            filter.restaurantId = req.user.restaurantId;
+        } else if (req.query.restaurantId) {
+            filter.restaurantId = req.query.restaurantId;
+        } else if (req.user?.role !== 'SuperAdmin') {
+            return res.json([]);
+        }
+        const taxes = await Tax.find(filter).sort({ createdAt: -1 });
         res.json(taxes);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -19,7 +27,12 @@ export const createTax = async (req, res) => {
     const { name, rate, type, appliesTo, isActive } = req.body;
 
     try {
+        const restaurantId = req.user?.restaurantId || req.body.restaurantId;
+        if (!restaurantId && req.user?.role !== 'SuperAdmin') {
+            return res.status(400).json({ message: 'Restaurant context is required to create a tax rule' });
+        }
         const tax = await Tax.create({
+            ...(restaurantId ? { restaurantId } : {}),
             name,
             rate,
             type: type || 'Percentage',
@@ -38,7 +51,11 @@ export const createTax = async (req, res) => {
 // @access  Private
 export const updateTax = async (req, res) => {
     try {
-        const tax = await Tax.findByIdAndUpdate(req.params.id, req.body, { new: true });
+        const query = { _id: req.params.id };
+        if (req.user?.restaurantId && req.user?.role !== 'SuperAdmin') {
+            query.restaurantId = req.user.restaurantId;
+        }
+        const tax = await Tax.findOneAndUpdate(query, req.body, { new: true });
         if (tax) {
             res.json(tax);
         } else {
@@ -54,7 +71,11 @@ export const updateTax = async (req, res) => {
 // @access  Private
 export const deleteTax = async (req, res) => {
     try {
-        const tax = await Tax.findById(req.params.id);
+        const query = { _id: req.params.id };
+        if (req.user?.restaurantId && req.user?.role !== 'SuperAdmin') {
+            query.restaurantId = req.user.restaurantId;
+        }
+        const tax = await Tax.findOne(query);
         if (tax) {
             await tax.deleteOne();
             res.json({ message: 'Tax rule removed' });

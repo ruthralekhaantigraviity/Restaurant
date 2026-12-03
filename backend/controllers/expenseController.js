@@ -138,48 +138,6 @@ export const getExpenses = async (req, res) => {
             .sort({ date: -1, createdAt: -1 })
             .lean();
 
-        // If filtering for lastmonth or thismonth and no expenses exist for that restaurant, auto-instantiate standard bills including Staff Salary
-        if (expenses.length === 0 && (req.query.period === 'lastmonth' || req.query.period === 'thismonth') && restaurantId && (!req.query.category || req.query.category === 'All')) {
-            const now = new Date();
-            const isLastMonth = req.query.period === 'lastmonth';
-            const targetDate = isLastMonth ? new Date(now.getFullYear(), now.getMonth() - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
-            const periodLabel = targetDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
-            const dueDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 10, 23, 59, 59);
-
-            const defaultBills = [
-                { category: 'Rent', title: 'Monthly Premises Rent', amount: 25000, description: `Premises Rent - ${periodLabel}`, paymentStatus: isLastMonth ? 'Paid' : 'Pending', paidAmount: isLastMonth ? 25000 : 0 },
-                { category: 'Staff salary', title: 'Monthly Staff Salary & Payroll', amount: 48000, description: `Staff Salaries & Payroll - ${periodLabel}`, paymentStatus: isLastMonth ? 'Paid' : 'Pending', paidAmount: isLastMonth ? 48000 : 0 },
-                { category: 'Electricity', title: 'Electricity & Power Utility', amount: 6500, description: `Electricity Bill - ${periodLabel}`, paymentStatus: isLastMonth ? 'Paid' : 'Pending', paidAmount: isLastMonth ? 6500 : 0 },
-                { category: 'Internet', title: 'High-Speed Broadband Internet', amount: 1500, description: `Broadband Internet Bill - ${periodLabel}`, paymentStatus: isLastMonth ? 'Paid' : 'Pending', paidAmount: isLastMonth ? 1500 : 0 },
-                { category: 'Water', title: 'Commercial Water Utility', amount: 1200, description: `Commercial Water Bill - ${periodLabel}`, paymentStatus: isLastMonth ? 'Paid' : 'Pending', paidAmount: isLastMonth ? 1200 : 0 }
-            ];
-
-            for (const b of defaultBills) {
-                const bal = Math.max(0, b.amount - (b.paidAmount || 0));
-                try {
-                    await Expense.create({
-                        ...b,
-                        balanceDue: bal,
-                        date: targetDate,
-                        dueDate: dueDate,
-                        billingPeriod: periodLabel,
-                        paymentMethod: 'Bank Transfer',
-                        isRecurring: true,
-                        restaurantId,
-                        source: 'Recurring',
-                        createdBy: req.user?._id
-                    });
-                } catch (_) { }
-            }
-
-            expenses = await Expense.find(filter)
-                .populate('branchId', 'name')
-                .populate('createdBy', 'name role')
-                .populate('payments.recordedBy', 'name role')
-                .sort({ date: -1, createdAt: -1 })
-                .lean();
-        }
-
         // Dynamically compute Overdue status for pending bills past due date
         const now = new Date();
         const enrichedExpenses = expenses.map(exp => {
@@ -612,50 +570,11 @@ export const generateRecurringBills = async (req, res) => {
 
         let recurringTemplates = await Expense.find(filter).lean();
 
-        // If no recurring bills configured yet, instantiate standard default recurring utility bills!
         if (!recurringTemplates.length) {
-            const defaultTemplates = [
-                { category: 'Rent', title: 'Monthly Premises Rent', amount: 25000, description: `Premises Rent - ${periodLabel}` },
-                { category: 'Staff salary', title: 'Monthly Staff Salary & Payroll', amount: 48000, description: `Staff Salaries & Payroll - ${periodLabel}` },
-                { category: 'Electricity', title: 'Electricity & Power Utility', amount: 6500, description: `Electricity Bill - ${periodLabel}` },
-                { category: 'Internet', title: 'High-Speed Broadband Internet', amount: 1500, description: `Broadband Internet Bill - ${periodLabel}` },
-                { category: 'Water', title: 'Commercial Water Utility', amount: 1200, description: `Commercial Water Bill - ${periodLabel}` }
-            ];
-
-            const createdDefaults = [];
-            const billDueDate = new Date(y, m - 1, 10, 23, 59, 59);
-
-            for (const dt of defaultTemplates) {
-                const cycleKey = `${dt.category.toLowerCase()}_${branchId || 'main'}_${periodKey}`;
-                const bill = await Expense.create({
-                    category: dt.category,
-                    title: dt.title,
-                    description: dt.description,
-                    amount: dt.amount,
-                    date: new Date(y, m - 1, 1),
-                    dueDate: billDueDate,
-                    billingPeriod: periodLabel,
-                    paymentStatus: 'Pending',
-                    paidAmount: 0,
-                    balanceDue: dt.amount,
-                    paymentMethod: 'Bank Transfer',
-                    isRecurring: true,
-                    recurringFrequency: 'Monthly',
-                    recurringKey: cycleKey,
-                    notes: `Recurring standard monthly bill for ${periodLabel}`,
-                    staff: req.user.name || 'Admin',
-                    restaurantId,
-                    branchId: branchId && branchId !== 'All' ? branchId : req.user.branchId,
-                    source: 'Recurring',
-                    createdBy: req.user._id
-                });
-                createdDefaults.push(bill);
-            }
-
             return res.json({
-                message: `Generated ${createdDefaults.length} recurring utility & rent bills for ${periodLabel}`,
-                createdCount: createdDefaults.length,
-                bills: createdDefaults
+                message: 'No recurring expense templates found. Add a recurring expense first.',
+                createdCount: 0,
+                bills: []
             });
         }
 
