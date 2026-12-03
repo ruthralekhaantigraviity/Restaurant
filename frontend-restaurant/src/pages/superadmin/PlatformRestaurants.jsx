@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
+import PasswordStrengthMeter, { isStrongPassword } from '../../components/PasswordStrengthMeter';
 
 const getOrigin = () => {
     const apiBase = getApiUrl();
@@ -24,6 +25,16 @@ const PlatformRestaurants = () => {
     const [addFormSubmitting, setAddFormSubmitting] = useState(false);
     const [freezeTarget, setFreezeTarget] = useState(null);
     const [freezeReason, setFreezeReason] = useState('Administrative review hold');
+    const DEFAULT_WORKING_HOURS = [
+        { day: 'Monday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Tuesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Wednesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Thursday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Friday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Saturday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Sunday', openTime: '09:00', closeTime: '22:00', isClosed: false }
+    ];
+
     const [addFormData, setAddFormData] = useState({
         name: '',
         ownerName: '',
@@ -32,13 +43,18 @@ const PlatformRestaurants = () => {
         phoneNumber: '',
         plan: 'Pro',
         billingCycle: 'monthly',
-        paymentStatus: 'Pending'
+        paymentStatus: 'Pending',
+        workingHours: DEFAULT_WORKING_HOURS.map(d => ({ ...d }))
     });
 
     const handleCreateRestaurant = async (e) => {
         e.preventDefault();
         if (!/^[6-9]\d{9}$/.test(addFormData.phoneNumber.trim())) {
             toast.error('Mobile number must be exactly 10 digits starting with 6, 7, 8, or 9.');
+            return;
+        }
+        if (!isStrongPassword(addFormData.password)) {
+            toast.error('Admin password must be at least 8 characters and include uppercase, lowercase, number, and special character.');
             return;
         }
         setAddFormSubmitting(true);
@@ -57,7 +73,8 @@ const PlatformRestaurants = () => {
                 phoneNumber: '',
                 plan: 'Pro',
                 billingCycle: 'monthly',
-                paymentStatus: 'Pending'
+                paymentStatus: 'Pending',
+                workingHours: DEFAULT_WORKING_HOURS.map(d => ({ ...d }))
             });
         } catch (error) {
             console.error('Failed to create restaurant', error);
@@ -67,6 +84,7 @@ const PlatformRestaurants = () => {
         }
     };
     const [activeFilterTab, setActiveFilterTab] = useState('All');
+    const [fetchError, setFetchError] = useState('');
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
         title: '',
@@ -75,17 +93,22 @@ const PlatformRestaurants = () => {
         isDestructive: true
     });
 
+    const fetchRestaurants = async () => {
+        try {
+            setLoading(true);
+            setFetchError('');
+            const res = await api.get('/super-admin/restaurants');
+            setRestaurants(Array.isArray(res.data) ? res.data : []);
+        } catch (error) {
+            console.error("Failed to fetch restaurants", error);
+            setFetchError(error.response?.data?.message || 'Failed to load registered restaurants.');
+            toast.error('Failed to load restaurants');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const fetchRestaurants = async () => {
-            try {
-                const res = await api.get('/super-admin/restaurants');
-                setRestaurants(res.data || []);
-            } catch (error) {
-                console.error("Failed to fetch restaurants", error);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchRestaurants();
     }, [api]);
 
@@ -285,7 +308,23 @@ const PlatformRestaurants = () => {
         return name.includes(q) || ownerName.includes(q) || ownerEmail.includes(q) || address.includes(q) || phone.includes(q);
     });
 
-    if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
+    if (loading) return <div className="flex items-center justify-center h-full py-20"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
+
+    if (fetchError) {
+        return (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center space-y-3">
+                <AlertCircle size={32} className="text-red-500 mx-auto" />
+                <h3 className="text-base font-bold text-red-900">Unable to load Platform Restaurants</h3>
+                <p className="text-xs text-red-700">{fetchError}</p>
+                <button
+                    onClick={fetchRestaurants}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                >
+                    Retry
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
@@ -957,9 +996,10 @@ const PlatformRestaurants = () => {
                                         required
                                         value={addFormData.password}
                                         onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
-                                        placeholder="Min 6 characters"
+                                        placeholder="Min 8 chars (upper, lower, number, symbol)"
                                         className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-indigo-600"
                                     />
+                                    <PasswordStrengthMeter password={addFormData.password} className="mt-2" />
                                 </div>
                             </div>
 
@@ -998,6 +1038,56 @@ const PlatformRestaurants = () => {
                                         <option value="Paid">Paid & Verified</option>
                                         <option value="Trial">Free Trial</option>
                                     </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-xs font-bold text-gray-700 block mb-1.5">Working Hours (Per Day)</label>
+                                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
+                                    {(addFormData.workingHours || []).map((wh, idx) => (
+                                        <div key={wh.day} className="grid grid-cols-12 items-center gap-2 text-xs">
+                                            <span className="col-span-3 font-semibold text-gray-700">{wh.day.slice(0, 3)}</span>
+                                            <div className="col-span-3">
+                                                <input
+                                                    type="time"
+                                                    disabled={wh.isClosed}
+                                                    value={wh.openTime}
+                                                    onChange={(e) => {
+                                                        const next = [...addFormData.workingHours];
+                                                        next[idx] = { ...next[idx], openTime: e.target.value };
+                                                        setAddFormData({ ...addFormData, workingHours: next });
+                                                    }}
+                                                    className="w-full px-1.5 py-1 rounded-lg border border-gray-200 bg-white disabled:opacity-40 text-[11px]"
+                                                />
+                                            </div>
+                                            <div className="col-span-3">
+                                                <input
+                                                    type="time"
+                                                    disabled={wh.isClosed}
+                                                    value={wh.closeTime}
+                                                    onChange={(e) => {
+                                                        const next = [...addFormData.workingHours];
+                                                        next[idx] = { ...next[idx], closeTime: e.target.value };
+                                                        setAddFormData({ ...addFormData, workingHours: next });
+                                                    }}
+                                                    className="w-full px-1.5 py-1 rounded-lg border border-gray-200 bg-white disabled:opacity-40 text-[11px]"
+                                                />
+                                            </div>
+                                            <label className="col-span-3 flex items-center justify-end gap-1.5 cursor-pointer text-[11px] font-semibold text-gray-600">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={wh.isClosed}
+                                                    onChange={(e) => {
+                                                        const next = [...addFormData.workingHours];
+                                                        next[idx] = { ...next[idx], isClosed: e.target.checked };
+                                                        setAddFormData({ ...addFormData, workingHours: next });
+                                                    }}
+                                                    className="rounded border-gray-300 text-indigo-600"
+                                                />
+                                                Closed
+                                            </label>
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
 

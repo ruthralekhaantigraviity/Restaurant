@@ -42,20 +42,61 @@ const getAuthCookieOptions = (overrides = {}) => {
     };
 };
 
+const isValidPersonName = (val) => {
+    const trimmed = String(val || '').trim();
+    if (!trimmed || trimmed.length < 2) return false;
+    return /^(?=.*\p{L})[\p{L}\s.'-]+$/u.test(trimmed) && !/\d/.test(trimmed);
+};
+
+const normalizeIndianPhone = (val) => {
+    let digits = String(val || '').replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+    if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+    return digits;
+};
+
+const isStrongPassword = (val) => {
+    const p = String(val || '');
+    return p.length >= 8 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[^A-Za-z0-9]/.test(p);
+};
+
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
 export const registerUser = async (req, res) => {
-    const { name, email, password, phoneNumber, roleName, loginType } = req.body;
+    const { name, email, password, phoneNumber, roleName, loginType, address, location } = req.body;
 
     try {
         if (!email || !password || !name) {
             return res.status(400).json({ message: 'Please provide name, email, and password.' });
         }
 
+        const trimmedName = String(name).trim();
+        if (trimmedName.length < 2 || trimmedName.length > 20) {
+            return res.status(400).json({ message: 'Name must be between 2 and 20 characters.' });
+        }
+        if (!/^\p{Lu}/u.test(trimmedName)) {
+            return res.status(400).json({ message: 'Name must start with an uppercase letter.' });
+        }
+        if (!isValidPersonName(trimmedName)) {
+            return res.status(400).json({ message: 'Name must contain only alphabetic characters and valid punctuation (no numbers).' });
+        }
+
+        if (!isStrongPassword(password)) {
+            return res.status(400).json({ message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.' });
+        }
+
+        let normalizedPhone = '';
+        if (phoneNumber !== undefined && String(phoneNumber).trim() !== '') {
+            normalizedPhone = normalizeIndianPhone(phoneNumber);
+            if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+                return res.status(400).json({ message: 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.' });
+            }
+        }
+
         const normalizedEmail = String(email).trim().toLowerCase();
 
-        const userExists = await User.findOne({ email: { $regex: `^${normalizedEmail}$`, $options: 'i' } });
+        const userExists = await User.findOne({ email: { $regex: `^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
 
         if (userExists) {
             return res.status(400).json({ message: 'An account with this email address already exists. Please log in instead.' });
@@ -86,6 +127,18 @@ export const registerUser = async (req, res) => {
 
         // Check upfront QR payment reference BEFORE creating User / Restaurant records
         const isRestaurantSignup = role === 'RestaurantAdmin' || Boolean(req.body.restaurantName);
+        if (isRestaurantSignup) {
+            const trimmedRestName = String(req.body.restaurantName || '').trim();
+            if (!trimmedRestName || trimmedRestName.length < 2 || trimmedRestName.length > 80) {
+                return res.status(400).json({ message: 'Restaurant name must be between 2 and 80 characters.' });
+            }
+            if (!/^\p{Lu}/u.test(trimmedRestName)) {
+                return res.status(400).json({ message: 'Restaurant name must start with an uppercase letter.' });
+            }
+            if (!/^\p{Lu}[\p{L}0-9\s&'.,-]{1,79}$/u.test(trimmedRestName)) {
+                return res.status(400).json({ message: 'Restaurant name contains invalid characters.' });
+            }
+        }
         const qrPaymentRef = req.body.qrPaymentId || req.body.paymentReference || req.body.razorpayPaymentId || req.body.razorpay_payment_id;
         const isPaidUpfront = Boolean(qrPaymentRef);
         let verifiedPlanInfo = null;
@@ -94,11 +147,16 @@ export const registerUser = async (req, res) => {
             verifiedPlanInfo = await resolvePlanPrice(req.body.plan, req.body.billingCycle || 'monthly');
         }
 
+        const cleanAddress = String(address || req.body.addressText || '').trim();
+        const cleanLocation = String(location || cleanAddress || '').trim();
+
         const user = await User.create({
             name: String(name).trim(),
             email: normalizedEmail,
             password,
-            phoneNumber: phoneNumber || '',
+            phoneNumber: normalizedPhone,
+            address: cleanAddress,
+            location: cleanLocation,
             role: role,
         });
 
@@ -160,7 +218,7 @@ export const registerUser = async (req, res) => {
                 dietaryType: rawDietary,
                 cuisineType: req.body.cuisineType || rawDietary,
                 subscription: subData,
-                approvalStatus: isPaidUpfront ? 'Approved' : 'Pending',
+                approvalStatus: 'Pending',
                 verificationStatus: hasVerificationFiles ? 'Under Review' : 'Pending',
                 isActive: true
             });
@@ -346,6 +404,10 @@ export const registerUser = async (req, res) => {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
+                phoneNumber: user.phoneNumber || '',
+                phone: user.phoneNumber || '',
+                address: user.address || '',
+                location: user.location || '',
                 role: user.role,
                 restaurantId: user.restaurantId,
                 branchId: user.branchId,
@@ -464,7 +526,8 @@ export const loginUser = async (req, res) => {
                 console.error("Login email error:", lErr.message);
             }
 
-            const cleanUserPhone = (/^[6-9]\d{9}$/.test(String(user.phoneNumber || user.phone || '').replace(/\D/g, '')) ? String(user.phoneNumber || user.phone).replace(/\D/g, '') : '9658741230');
+            const storedPhone = normalizeIndianPhone(user.phoneNumber || user.phone || '');
+            const cleanUserPhone = storedPhone || '';
 
             res.json({
                 _id: user._id,
@@ -473,6 +536,8 @@ export const loginUser = async (req, res) => {
                 role: user.role,
                 phoneNumber: cleanUserPhone,
                 phone: cleanUserPhone,
+                address: user.address || '',
+                location: user.location || '',
                 restaurantId: user.restaurantId,
                 branchId: user.branchId,
                 token: token,

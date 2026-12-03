@@ -122,6 +122,23 @@ const restaurantSchema = new mongoose.Schema({
             longitude: { type: Number, default: 80.2090 }
         }
     },
+    workingHours: {
+        type: [{
+            day: { type: String, enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], required: true },
+            openTime: { type: String, default: '09:00' },
+            closeTime: { type: String, default: '22:00' },
+            isClosed: { type: Boolean, default: false }
+        }],
+        default: () => [
+            { day: 'Monday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Tuesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Wednesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Thursday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Friday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Saturday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+            { day: 'Sunday', openTime: '09:00', closeTime: '22:00', isClosed: false }
+        ]
+    },
     status: {
         type: String,
         enum: ['Active', 'Inactive', 'Suspended', 'Deleted'],

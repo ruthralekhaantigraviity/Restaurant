@@ -21,10 +21,11 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: {
       alias: {
-        'react-router/dom': path.resolve(__dirname, 'node_modules/react-router/dist/production/dom-export.mjs'),
-        'react-router': path.resolve(__dirname, 'node_modules/react-router/dist/production/index.mjs'),
         'react-hook-form': path.resolve(__dirname, 'node_modules/react-hook-form/dist/index.cjs.js'),
       }
+    },
+    optimizeDeps: {
+      include: ['react-router-dom', 'react-router']
     },
     server: {
       port: 5173,

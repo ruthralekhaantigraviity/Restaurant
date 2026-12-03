@@ -138,8 +138,13 @@ const DailyEarnings = () => {
                         </button>
                         <input
                             type="date"
+                            max={new Date().toLocaleDateString('en-CA')}
                             value={selectedDate}
-                            onChange={(e) => setSelectedDate(e.target.value)}
+                            onChange={(e) => {
+                                const maxToday = new Date().toLocaleDateString('en-CA');
+                                const val = e.target.value;
+                                setSelectedDate(val && val > maxToday ? maxToday : val);
+                            }}
                             className="px-2 py-1 bg-transparent border-0 text-xs font-bold focus:outline-hidden"
                         />
                     </div>

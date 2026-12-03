@@ -1,0 +1,54 @@
+import { defineConfig, loadEnv } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const apiUrl = mode === 'development'
+    ? (env.VITE_API_URL && env.VITE_API_URL.includes('5000') ? env.VITE_API_URL : 'http://localhost:5000/api')
+    : (env.VITE_API_URL || 'https://restaurant-1-7400.onrender.com/api');
+
+  return {
+    plugins: [
+      tailwindcss(),
+      react(),
+    ],
+    optimizeDeps: {
+      include: ['react-router-dom', 'react-router']
+    },
+    server: {
+      port: 5176,
+      strictPort: false,
+      host: true,
+      proxy: {
+        '/api': {
+          target: 'http://localhost:5000',
+          changeOrigin: true,
+          secure: false,
+          ws: true
+        }
+      }
+    },
+    define: {
+      'import.meta.env.VITE_API_URL': JSON.stringify(apiUrl),
+    },
+    build: {
+      chunkSizeWarningLimit: 3000,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom') || id.includes('react-router')) {
+                return 'vendor-react';
+              }
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
+              }
+              return 'vendor-libs';
+            }
+          }
+        }
+      }
+    }
+  }
+})

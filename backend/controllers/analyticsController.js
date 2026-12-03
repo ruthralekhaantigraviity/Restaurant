@@ -20,6 +20,10 @@ const getUserRestaurantId = async (user, query = {}) => {
         const branchDoc = await Branch.findById(user.branchId);
         if (branchDoc) rId = branchDoc.restaurantId;
     }
+    if (!rId && user?._id && ['RestaurantAdmin', 'Admin', 'Owner'].includes(user.role)) {
+        const ownedRest = await Restaurant.findOne({ ownerId: user._id }).select('_id').lean();
+        if (ownedRest) rId = ownedRest._id;
+    }
     // Security: Only SuperAdmin is allowed to view other restaurants via query param
     if (user?.role === 'SuperAdmin') {
         if (query?.restaurantId) {
@@ -311,7 +315,7 @@ export const getDashboardAnalytics = async (req, res) => {
             value: item.totalSold
         })).slice(0, 4);
 
-        const avgDurationVal = Array.isArray(prepTimeAvg) && prepTimeAvg.length > 0 ? Math.round(prepTimeAvg[0].avgDuration || 15) : 15;
+        const avgDurationVal = Array.isArray(prepTimeAvg) && prepTimeAvg.length > 0 ? Math.round(prepTimeAvg[0].avgDuration || 0) : 0;
         const totalDeliveryEarnings = Array.isArray(earningsSum) && earningsSum.length > 0 ? earningsSum[0].total : 0;
         const activeCustomers = Array.isArray(distinctPhones) && distinctPhones.length > 0 ? distinctPhones.length : (curOrders > 0 ? 1 : 0);
 

@@ -80,6 +80,15 @@ const ChefTopbar = () => {
         }
     };
 
+    const handleMarkAllAsRead = async () => {
+        try {
+            await api.put('/notifications/read-all');
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        } catch (err) {
+            console.error('Failed to mark all notifications read', err);
+        }
+    };
+
     const handleDeleteNotification = async (id, e) => {
         if (e) e.stopPropagation();
         try {
@@ -124,11 +133,11 @@ const ChefTopbar = () => {
     const unreadCount = chefNotifications.filter(n => !n.read).length || 0;
 
     return (
-        <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-3 sm:px-4 md:px-6 lg:px-8 sticky top-0 z-10 gap-2">
+        <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-100 flex items-center justify-between px-3 sm:px-4 md:px-6 lg:px-8 sticky top-0 z-10 gap-2 transition-colors">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button 
                     onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))} 
-                    className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg shrink-0 cursor-pointer"
+                    className="p-2 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg shrink-0 cursor-pointer transition-colors"
                     aria-label="Toggle Menu"
                     title="Toggle Sidebar"
                 >
@@ -143,7 +152,7 @@ const ChefTopbar = () => {
                     <ArrowLeft size={15} />
                     <span className="text-[11px] font-bold">Back</span>
                 </button>
-                <div className="flex items-center gap-1.5 text-slate-600 font-bold text-xs sm:text-sm bg-slate-50 px-2.5 sm:px-4 py-1.5 rounded-lg border border-slate-200">
+                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-200 font-bold text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 px-2.5 sm:px-4 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
                     <Clock size={15} className="text-orange-600 shrink-0" />
                     <span>{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
@@ -180,15 +189,26 @@ const ChefTopbar = () => {
                                         </span>
                                     )}
                                 </div>
-                                {chefNotifications.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={handleClearAll}
-                                        className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
-                                    >
-                                        <Trash2 size={12} /> Clear All
-                                    </button>
-                                )}
+                                <div className="flex items-center gap-2.5">
+                                    {unreadCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleMarkAllAsRead}
+                                            className="text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                                        >
+                                            Mark all read
+                                        </button>
+                                    )}
+                                    {chefNotifications.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleClearAll}
+                                            className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
+                                        >
+                                            <Trash2 size={12} /> Clear All
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                             <div className="max-h-96 overflow-y-auto custom-scrollbar divide-y divide-slate-100">
                                 {chefNotifications.length === 0 ? (

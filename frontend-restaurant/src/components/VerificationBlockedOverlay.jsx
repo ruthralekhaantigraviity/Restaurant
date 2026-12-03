@@ -14,9 +14,12 @@ const VerificationBlockedOverlay = () => {
         (restaurant?.subscription?.status === 'Pending Approval' || restaurant?.approvalStatus === 'Pending')
     );
     const isApprovalPending = restaurant?.approvalStatus === 'Pending' || restaurant?.subscription?.status === 'Pending Approval' || isTrialPending;
+    const isSuspended = restaurant?.isActive === false;
     const isApprovalRejected = restaurant?.approvalStatus === 'Rejected';
 
-    const status = isApprovalRejected 
+    const status = isSuspended
+        ? 'Suspended'
+        : isApprovalRejected 
         ? 'Rejected' 
         : isApprovalPending 
             ? (isTrialPending ? 'Trial Pending Approval' : 'Pending SuperAdmin Approval') 
@@ -88,6 +91,15 @@ const VerificationBlockedOverlay = () => {
             description: `Your verification request has been rejected. Please review the reasons provided by the administrator or contact support.`,
             actionText: 'Update and Re-submit Documents',
             actionLink: '/admin/verification'
+        },
+        Suspended: {
+            icon: Lock,
+            color: 'text-red-600 bg-red-50',
+            borderColor: 'border-red-200',
+            title: 'Restaurant Account Suspended',
+            description: 'Your restaurant account has been suspended by the SuperAdmin. Operational dashboard access is restricted until your account is reactivated.',
+            actionText: 'Contact Support',
+            actionLink: '/admin/support'
         },
         Expired: {
             icon: AlertTriangle,

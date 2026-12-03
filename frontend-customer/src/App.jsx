@@ -35,7 +35,7 @@ const MobileHomeRoute = () => {
       );
     }
     if (!user) {
-      return <CustomerAuthPage />;
+      return <Navigate to="/customer/login" replace />;
     }
     return <Navigate to="/menu" replace />;
   }

@@ -182,7 +182,31 @@ export const createReservation = async (req, res) => {
         const validCustomerId = (req.user?._id && mongoose.Types.ObjectId.isValid(req.user._id)) ? req.user._id : undefined;
         const validTableId = (table && mongoose.Types.ObjectId.isValid(table)) ? table : undefined;
         const finalGuestPhone = guestPhone || req.user?.phoneNumber || req.user?.phone || '9876543210';
-        const finalGuestName = guestName || req.user?.name || 'Guest';
+        const finalGuestName = String(guestName || req.user?.name || 'Guest').trim();
+        if (finalGuestName.length > 20) {
+            return res.status(400).json({ message: 'Guest name cannot exceed 20 characters.' });
+        }
+
+        // Validate reservation date is not in the past (local server date)
+        if (date) {
+            const todayLocal = new Date().toLocaleDateString('en-CA');
+            const reqDateStr = String(date).split('T')[0];
+            if (reqDateStr < todayLocal) {
+                return res.status(400).json({ message: 'Reservation date cannot be in the past.' });
+            }
+            if (reqDateStr === todayLocal) {
+                const startStr = (checkInTime || String(timeSlot || '').split('-')[0] || '').trim();
+                const match = startStr.match(/^(\d{1,2}):(\d{2})/);
+                if (match) {
+                    const slotMins = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+                    const now = new Date();
+                    const nowMins = now.getHours() * 60 + now.getMinutes();
+                    if (slotMins < nowMins - 5) {
+                        return res.status(400).json({ message: 'Cannot book a reservation time that has already passed today.' });
+                    }
+                }
+            }
+        }
 
         const reservation = await Reservation.create({
             restaurant: (restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) ? restaurantId : undefined,
@@ -246,7 +270,30 @@ export const updateReservationStatus = async (req, res) => {
             return res.status(404).json({ message: 'Reservation not found' });
         }
 
-        if (status) reservation.status = status;
+        if (req.user && req.user.role !== 'SuperAdmin' && req.user.restaurantId) {
+            if (String(reservation.restaurantId) !== String(req.user.restaurantId)) {
+                return res.status(403).json({ message: 'Not authorized to update this reservation' });
+            }
+        }
+
+        const allowedTransitions = {
+            Pending: ['Confirmed', 'Cancelled'],
+            Confirmed: ['Seated', 'Cancelled', 'Completed'],
+            Seated: ['Completed'],
+            Completed: [],
+            Cancelled: []
+        };
+
+        if (status) {
+            if (reservation.status === status) {
+                return res.status(400).json({ message: `Reservation is already ${status}.` });
+            }
+            const allowed = allowedTransitions[reservation.status] || [];
+            if (!allowed.includes(status)) {
+                return res.status(400).json({ message: `Cannot change reservation from ${reservation.status} to ${status}.` });
+            }
+            reservation.status = status;
+        }
         if (req.body.table !== undefined) {
             reservation.table = req.body.table || undefined;
         }

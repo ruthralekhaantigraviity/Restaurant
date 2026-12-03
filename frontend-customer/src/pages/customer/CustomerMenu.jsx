@@ -36,7 +36,7 @@ const CustomerMenu = () => {
 
     useEffect(() => {
         if (!restaurantId) {
-            axios.get(`${PROD_API_URL}/restaurants`, { timeout: 8000 })
+            api.get('/restaurants', { timeout: 8000 })
                 .then(res => {
                     if (Array.isArray(res.data) && res.data.length > 0) {
                         setRestaurantId(res.data[0]._id);
@@ -161,26 +161,12 @@ const CustomerMenu = () => {
                     configRes?.status === 403;
 
                 let items = Array.isArray(menuRes?.data) ? menuRes.data : [];
-                // If branch filter produced 0 items, fallback to all dishes for this restaurant
-                if (items.length === 0) {
+                // If branch filter produced 0 items, fallback ONLY to dishes for this same restaurant (never another restaurant)
+                if (items.length === 0 && branchId) {
                     try {
-                        const fallbackMenu = await axios.get(`${PROD_API_URL}/menu?restaurantId=${restaurantId}`, { timeout: 15000 });
-                        if (Array.isArray(fallbackMenu.data) && fallbackMenu.data.length > 0) {
-                            items = fallbackMenu.data;
-                        }
-                    } catch (_) {}
-                }
-
-                // If still 0 items, fetch full active menu from production API and match
-                if (items.length === 0) {
-                    try {
-                        const allMenuRes = await axios.get(`${PROD_API_URL}/menu`, { timeout: 15000 });
-                        if (Array.isArray(allMenuRes.data) && allMenuRes.data.length > 0) {
-                            const matched = allMenuRes.data.filter(i => {
-                                const id = String(i.restaurantId?._id || i.restaurantId);
-                                return id === String(restaurantId);
-                            });
-                            items = matched.length > 0 ? matched : allMenuRes.data;
+                        const sameRestMenu = await api.get(`/menu?restaurantId=${restaurantId}`, { timeout: 10000 });
+                        if (Array.isArray(sameRestMenu.data)) {
+                            items = sameRestMenu.data.filter(i => String(i.restaurantId?._id || i.restaurantId) === String(restaurantId));
                         }
                     } catch (_) {}
                 }

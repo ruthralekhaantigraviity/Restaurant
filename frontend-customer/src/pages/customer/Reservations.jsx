@@ -478,8 +478,11 @@ const Reservations = () => {
                             <input
                                 type="date"
                                 value={date}
-                                onChange={(e) => setDate(e.target.value)}
-                                min={new Date().toISOString().split('T')[0]}
+                                onChange={(e) => {
+                                    const todayLocal = new Date().toLocaleDateString('en-CA');
+                                    setDate(e.target.value < todayLocal ? todayLocal : e.target.value);
+                                }}
+                                min={new Date().toLocaleDateString('en-CA')}
                                 className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs sm:text-sm text-slate-900 dark:text-white outline-none focus:border-[#FF5A1F] focus:bg-white transition-colors cursor-pointer"
                                 required
                             />
@@ -502,16 +505,31 @@ const Reservations = () => {
                                 {HOURLY_TIME_SLOTS.map(slot => {
                                     const isSelected = time === slot.value;
                                     const isBooked = isSlotBooked(slot.value);
+                                    const isTodaySelected = date === new Date().toLocaleDateString('en-CA');
+                                    const slotStartMatch = String(slot.value || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+                                    let isPastSlot = false;
+                                    if (isTodaySelected && slotStartMatch) {
+                                        let h = parseInt(slotStartMatch[1], 10);
+                                        const m = parseInt(slotStartMatch[2], 10);
+                                        const ampm = (slotStartMatch[3] || '').toUpperCase();
+                                        if (ampm === 'PM' && h < 12) h += 12;
+                                        if (ampm === 'AM' && h === 12) h = 0;
+                                        const now = new Date();
+                                        if (h * 60 + m <= now.getHours() * 60 + now.getMinutes()) {
+                                            isPastSlot = true;
+                                        }
+                                    }
+                                    const isDisabled = isBooked || isPastSlot;
                                     return (
                                         <button
                                             key={slot.value}
                                             type="button"
-                                            disabled={isBooked}
+                                            disabled={isDisabled}
                                             onClick={() => {
-                                                if (!isBooked) setTime(slot.value);
+                                                if (!isDisabled) setTime(slot.value);
                                             }}
                                             className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all relative ${
-                                                isBooked
+                                                isDisabled
                                                     ? 'bg-gray-100 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-400 dark:text-slate-500 cursor-not-allowed opacity-60'
                                                     : isSelected
                                                     ? 'bg-[#FF5A1F] text-white border-[#FF5A1F] shadow-md shadow-[#FF5A1F]/25 scale-[1.02] cursor-pointer'

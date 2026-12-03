@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, Plus, Tag, Copy, Trash2, X, Calendar, Percent, DollarSign, Truck, Loader2 } from 'lucide-react';
+import { Search, Plus, Tag, Copy, Trash2, X, Calendar, Percent, IndianRupee, Truck, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +19,7 @@ const OfferManagement = () => {
         minSpend: 0,
         expiresAt: '',
         usageLimit: 0,
+        newCustomerOnly: false,
         isActive: true
     });
     const [submitting, setSubmitting] = useState(false);
@@ -80,6 +81,7 @@ const OfferManagement = () => {
             minSpend: 0,
             expiresAt: '',
             usageLimit: 0,
+            newCustomerOnly: false,
             isActive: true
         });
         setIsModalOpen(true);
@@ -224,7 +226,7 @@ const OfferManagement = () => {
                                         <span className="text-gray-400 font-medium text-xs uppercase tracking-wide">Type</span>
                                         <span className="font-bold text-gray-700 flex items-center gap-1.5 dark:text-slate-200">
                                             {offer.type === 'Percentage' && <Percent size={12} className="text-gray-400" />}
-                                            {offer.type === 'Fixed Amount' && <DollarSign size={12} className="text-gray-400" />}
+                                            {offer.type === 'Fixed Amount' && <IndianRupee size={12} className="text-gray-400" />}
                                             {offer.type === 'Free Shipping' && <Truck size={12} className="text-gray-400" />}
                                             {offer.type}
                                         </span>
@@ -233,6 +235,12 @@ const OfferManagement = () => {
                                         <span className="text-gray-400 font-medium text-xs uppercase tracking-wide">Min. Spend</span>
                                         <span className="font-bold text-gray-700 dark:text-slate-200">₹{offer.minSpend.toFixed(2)}</span>
                                     </div>
+                                    {offer.newCustomerOnly && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-gray-400 font-medium text-xs uppercase tracking-wide">Eligibility</span>
+                                            <span className="font-bold text-emerald-600 dark:text-emerald-400 text-xs">New Customers Only (1x)</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between items-center text-sm">
                                         <span className="text-gray-400 font-medium text-xs uppercase tracking-wide">Expires</span>
                                         <span className="font-bold text-gray-700 flex items-center gap-1.5 dark:text-slate-200">
@@ -315,14 +323,14 @@ const OfferManagement = () => {
                                             className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium dark:bg-slate-950 dark:border-slate-800"
                                         >
                                             <option value="Percentage">Percentage (%)</option>
-                                            <option value="Fixed Amount">Fixed Amount ($)</option>
+                                            <option value="Fixed Amount">Fixed Amount (₹)</option>
                                             <option value="Free Shipping">Free Shipping</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-bold text-gray-700 mb-1.5 dark:text-slate-200">Discount Value <span className="text-red-500 font-bold ml-0.5">*</span></label>
                                         <div className="relative">
-                                            {formData.type === 'Fixed Amount' && <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />}
+                                            {formData.type === 'Fixed Amount' && <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />}
                                             <input
                                                 type="number"
                                                 min="0"
@@ -341,7 +349,7 @@ const OfferManagement = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-bold text-gray-700 mb-1.5 dark:text-slate-200">Minimum Spend ($)</label>
+                                        <label className="block text-sm font-bold text-gray-700 mb-1.5 dark:text-slate-200">Minimum Spend (₹)</label>
                                         <input
                                             type="number"
                                             min="0"
@@ -372,6 +380,22 @@ const OfferManagement = () => {
                                         value={formData.expiresAt}
                                         onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
                                         className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium dark:bg-slate-950 dark:border-slate-800"
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between p-3.5 rounded-xl bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800">
+                                    <div>
+                                        <label htmlFor="newCustomerOnly" className="text-sm font-bold text-gray-700 dark:text-slate-200 cursor-pointer block">
+                                            One use per new customer
+                                        </label>
+                                        <p className="text-xs text-gray-500 dark:text-slate-400">Restrict redemption to customers with no previous orders.</p>
+                                    </div>
+                                    <input
+                                        id="newCustomerOnly"
+                                        type="checkbox"
+                                        checked={Boolean(formData.newCustomerOnly)}
+                                        onChange={(e) => setFormData({ ...formData, newCustomerOnly: e.target.checked })}
+                                        className="w-4 h-4 accent-green-600 rounded cursor-pointer"
                                     />
                                 </div>
 

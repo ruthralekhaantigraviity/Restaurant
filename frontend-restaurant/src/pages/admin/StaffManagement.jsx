@@ -30,6 +30,7 @@ import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import { filterIndianMobile, isValidIndianMobile } from '../../utils/phoneValidator';
+import PasswordStrengthMeter, { isStrongPassword } from '../../components/PasswordStrengthMeter';
 
 const formatTimeHHMM = (val) => {
     if (!val) return '';
@@ -1020,6 +1021,7 @@ const StaffManagement = () => {
     };
 
     const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
+    const [staffFormErrors, setStaffFormErrors] = useState({ name: '', phone: '' });
 
     // ── Staff Profiles CRUD ──────────────────────────────────────────────────
     const handleSaveStaff = async (e) => {
@@ -1030,6 +1032,19 @@ const StaffManagement = () => {
         const cleanEmail = staffForm.email?.trim().toLowerCase();
         if (!cleanName || !cleanEmail) {
             toast.error('Name and Email are required.');
+            return;
+        }
+        if (!/^[A-Za-z\s]+$/.test(cleanName)) {
+            setStaffFormErrors(prev => ({ ...prev, name: 'Full Name must contain letters and spaces only.' }));
+            return;
+        }
+        const cleanPhone = staffForm.phone ? staffForm.phone.trim() : '';
+        if (cleanPhone && !isValidIndianMobile(cleanPhone)) {
+            setStaffFormErrors(prev => ({ ...prev, phone: 'Phone number must be 10 digits starting with 6, 7, 8, or 9.' }));
+            return;
+        }
+        if (!editingStaffId && !isStrongPassword(staffForm.password)) {
+            toast.error('Staff password must be at least 8 characters and include uppercase, lowercase, number, and special character.');
             return;
         }
 
@@ -1071,6 +1086,7 @@ const StaffManagement = () => {
             }
             setIsStaffModalOpen(false);
             setEditingStaffId(null);
+            setStaffFormErrors({ name: '', phone: '' });
             fetchBaseData();
         } catch (error) {
             console.error('Failed to save staff', error);
@@ -1405,13 +1421,17 @@ const StaffManagement = () => {
                                 </label>
                                 <input 
                                     type="date"
+                                    max={new Date().toLocaleDateString('en-CA')}
                                     value={attendanceDate}
-                                    onChange={(e) => setAttendanceDate(e.target.value)}
+                                    onChange={(e) => {
+                                        const maxToday = new Date().toLocaleDateString('en-CA');
+                                        setAttendanceDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                    }}
                                     className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold"
                                 />
                                 <button 
                                     type="button"
-                                    onClick={() => setAttendanceDate(new Date().toISOString().split('T')[0])}
+                                    onClick={() => setAttendanceDate(new Date().toLocaleDateString('en-CA'))}
                                     className="text-xs font-bold text-emerald-600 hover:underline px-2 py-1"
                                 >
                                     Today
@@ -2210,18 +2230,18 @@ const StaffManagement = () => {
 
             {/* MODAL 1: ADD / EDIT STAFF WITH SALARY CONFIG */}
             {isStaffModalOpen && (
-                <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 my-8">
+                <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100 dark:border-slate-800">
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                                 {editingStaffId ? 'Edit Employee & Salary Config' : 'Register New Employee'}
                             </h3>
-                            <button onClick={() => setIsStaffModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                            <button onClick={() => { setIsStaffModalOpen(false); setStaffFormErrors({ name: '', phone: '' }); }} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                                 <X size={20} />
                             </button>
                         </div>
                         <form onSubmit={handleSaveStaff} className="space-y-4">
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Employee ID <span className="text-red-500 font-bold ml-0.5">*</span></label>
                                     <input 
@@ -2229,7 +2249,7 @@ const StaffManagement = () => {
                                         required
                                         value={staffForm.employeeId}
                                         onChange={(e) => setStaffForm({ ...staffForm, employeeId: e.target.value })}
-                                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold"
                                     />
                                 </div>
                                 <div>
@@ -2237,14 +2257,28 @@ const StaffManagement = () => {
                                     <input 
                                         type="text"
                                         required
+                                        maxLength={50}
+                                        placeholder="Letters and spaces only"
                                         value={staffForm.name}
-                                        onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm"
+                                        onChange={(e) => {
+                                            const raw = e.target.value;
+                                            const hasInvalid = /[^a-zA-Z\s]/.test(raw);
+                                            const sanitized = raw.replace(/[^a-zA-Z\s]/g, '');
+                                            setStaffForm({ ...staffForm, name: sanitized });
+                                            setStaffFormErrors(prev => ({
+                                                ...prev,
+                                                name: hasInvalid ? 'Full Name must contain letters and spaces only.' : ''
+                                            }));
+                                        }}
+                                        className={`w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm ${staffFormErrors.name ? 'border-red-400 focus:border-red-500' : 'border-slate-200 dark:border-slate-700'}`}
                                     />
+                                    {staffFormErrors.name && (
+                                        <p className="text-[11px] font-medium text-red-500 mt-1">{staffFormErrors.name}</p>
+                                    )}
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Email <span className="text-red-500 font-bold ml-0.5">*</span></label>
                                     <input 
@@ -2252,7 +2286,7 @@ const StaffManagement = () => {
                                         required
                                         value={staffForm.email}
                                         onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm"
                                     />
                                 </div>
                                 <div>
@@ -2265,12 +2299,23 @@ const StaffManagement = () => {
                                         placeholder="10-digit mobile"
                                         value={staffForm.phone}
                                         onChange={(e) => {
-                                            const clean = filterIndianMobile(e.target.value);
-                                            if (e.target.value && !clean) toast.error('Mobile number must start with 6, 7, 8, or 9');
+                                            const raw = e.target.value;
+                                            const digitsOnly = raw.replace(/\D/g, '').slice(0, 10);
+                                            const clean = filterIndianMobile(raw);
                                             setStaffForm({ ...staffForm, phone: clean });
+                                            let phoneErr = '';
+                                            if (digitsOnly.length > 0 && !/^[6-9]/.test(digitsOnly)) {
+                                                phoneErr = 'Mobile number must start with 6, 7, 8, or 9.';
+                                            } else if (clean.length > 0 && clean.length < 10) {
+                                                phoneErr = 'Enter a valid 10-digit mobile number.';
+                                            }
+                                            setStaffFormErrors(prev => ({ ...prev, phone: phoneErr }));
                                         }}
-                                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm"
+                                        className={`w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm ${staffFormErrors.phone ? 'border-red-400 focus:border-red-500' : 'border-slate-200 dark:border-slate-700'}`}
                                     />
+                                    {staffFormErrors.phone && (
+                                        <p className="text-[11px] font-medium text-red-500 mt-1">{staffFormErrors.phone}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -2296,6 +2341,7 @@ const StaffManagement = () => {
                                             {showStaffPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                         </button>
                                     </div>
+                                    <PasswordStrengthMeter password={staffForm.password} className="mt-2" />
                                 </div>
                             )}
 

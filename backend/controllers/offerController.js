@@ -27,7 +27,7 @@ export const getOffers = async (req, res) => {
 // @route   POST /api/offers
 // @access  Private (Admin / Manager)
 export const createOffer = async (req, res) => {
-    const { code, type, discountValue, minSpend, expiresAt, usageLimit, isActive } = req.body;
+    const { code, type, discountValue, minSpend, expiresAt, usageLimit, isActive, newCustomerOnly } = req.body;
 
     try {
         if (!code || typeof code !== 'string' || !code.trim()) {
@@ -56,6 +56,7 @@ export const createOffer = async (req, res) => {
             minSpend: Number(minSpend) || 0,
             expiresAt: expiresAt || null,
             usageLimit: Number(usageLimit) || 0,
+            newCustomerOnly: Boolean(newCustomerOnly),
             isActive: isActive !== undefined ? Boolean(isActive) : true
         });
 
@@ -79,6 +80,7 @@ export const updateOffer = async (req, res) => {
             offer.minSpend = req.body.minSpend !== undefined ? req.body.minSpend : offer.minSpend;
             offer.expiresAt = req.body.expiresAt !== undefined ? req.body.expiresAt : offer.expiresAt;
             offer.usageLimit = req.body.usageLimit !== undefined ? req.body.usageLimit : offer.usageLimit;
+            offer.newCustomerOnly = req.body.newCustomerOnly !== undefined ? Boolean(req.body.newCustomerOnly) : offer.newCustomerOnly;
             offer.isActive = req.body.isActive !== undefined ? req.body.isActive : offer.isActive;
 
             const updatedOffer = await offer.save();
@@ -119,5 +121,48 @@ export const deleteOffer = async (req, res) => {
         }
     } catch (error) {
         res.status(500).json({ message: error.message || 'Failed to delete offer' });
+    }
+};
+
+// @desc    Validate an offer/promo code for a customer
+// @route   POST /api/offers/validate
+// @access  Public / Optional Auth
+export const validateOfferCode = async (req, res) => {
+    try {
+        const { code, cartTotal } = req.body;
+        if (!code || !String(code).trim()) {
+            return res.status(400).json({ message: 'Promo code is required' });
+        }
+        const normalizedCode = String(code).trim().toUpperCase();
+        const offer = await Offer.findOne({ code: normalizedCode }).lean();
+        if (!offer || offer.isActive === false) {
+            return res.status(404).json({ message: `Coupon code "${normalizedCode}" not found or inactive` });
+        }
+        if (offer.expiresAt && new Date(offer.expiresAt) < new Date()) {
+            return res.status(400).json({ message: 'This coupon code has expired' });
+        }
+        if (offer.usageLimit > 0 && offer.usedCount >= offer.usageLimit) {
+            return res.status(400).json({ message: 'This coupon code has reached its usage limit' });
+        }
+        if (offer.minSpend > 0 && Number(cartTotal || 0) < offer.minSpend) {
+            return res.status(400).json({ message: `Minimum cart spend of ₹${offer.minSpend} required for code ${offer.code}` });
+        }
+        if (offer.newCustomerOnly) {
+            if (!req.user || !req.user._id) {
+                return res.status(401).json({ message: 'Please sign in to verify new customer eligibility for this offer' });
+            }
+            const Order = (await import('../models/Order.js')).default;
+            const priorOrders = await Order.countDocuments({
+                user: req.user._id,
+                status: { $nin: ['Cancelled', 'Refunded'] }
+            });
+            const alreadyRedeemed = Array.isArray(offer.redeemedByUsers) && offer.redeemedByUsers.some(u => String(u) === String(req.user._id));
+            if (priorOrders > 0 || alreadyRedeemed) {
+                return res.status(403).json({ message: 'This offer is valid for one use per new customer only.' });
+            }
+        }
+        res.json({ valid: true, offer });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
 };

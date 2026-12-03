@@ -273,7 +273,7 @@ const SubscriptionPortal = () => {
     }
 
     return (
-        <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
+        <div className="w-full space-y-5 animate-in fade-in duration-500 pb-6">
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
@@ -382,8 +382,8 @@ const SubscriptionPortal = () => {
             )}
 
             {/* Current Plan Overview Card */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/80 text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl border border-slate-700/60 backdrop-blur-md">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div className="lg:col-span-2 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/80 text-white rounded-3xl p-5 sm:p-6 relative overflow-hidden shadow-xl border border-slate-700/60 backdrop-blur-md">
                     {/* Ambient Glow */}
                     <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
                     <div className="absolute bottom-0 left-0 -mb-12 -ml-12 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -463,7 +463,7 @@ const SubscriptionPortal = () => {
                 </div>
 
                 {/* Free Trial / Quick Action Box */}
-                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-8 shadow-sm flex flex-col justify-between gap-6">
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
                     <div>
                         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 font-extrabold text-xs mb-3">
                             <Sparkles size={14} /> 7-Day Free Trial
@@ -638,9 +638,9 @@ const SubscriptionPortal = () => {
             {/* Dummy QR Scanner Payment Modal */}
             {showCheckoutModal && selectedPlanToBuy && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md animate-in fade-in">
-                    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-6 sm:p-8 max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                         <div className="text-center space-y-1">
-                            <h3 className="text-2xl font-black text-slate-900 dark:text-slate-100">Activate {selectedPlanToBuy.name} Plan</h3>
+                            <h3 className="text-xl font-black text-slate-900 dark:text-slate-100">Activate {selectedPlanToBuy.name} Plan</h3>
                             <p className="text-xs text-slate-500 font-medium">Scan the UPI QR code below and confirm to activate your subscription immediately.</p>
                         </div>
 

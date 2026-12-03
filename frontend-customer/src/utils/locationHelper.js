@@ -84,6 +84,22 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
   let detectedCity = '';
   let detectedState = '';
   let detectedCountry = '';
+  let fullAddress = '';
+
+  const buildReadableAddress = (addr = {}, displayName = '') => {
+    const parts = [
+      addr.house_number,
+      addr.road || addr.street || addr.pedestrian,
+      addr.neighbourhood || addr.suburb || addr.residential || addr.quarter,
+      addr.city || addr.town || addr.municipality || addr.village || addr.city_district || addr.county,
+      addr.state,
+      addr.postcode
+    ].map(p => (p ? String(p).trim() : '')).filter(Boolean);
+    const uniqueParts = Array.from(new Set(parts));
+    if (uniqueParts.length >= 2) return uniqueParts.join(', ');
+    if (displayName && typeof displayName === 'string') return displayName;
+    return uniqueParts.join(', ');
+  };
 
   // 1. Primary: LocationIQ Reverse Geocoding (high precision worldwide & India)
   try {
@@ -95,15 +111,16 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
       detectedCity = addr.city || addr.town || addr.municipality || addr.village || addr.suburb || addr.city_district || addr.county || addr.state_district || '';
       detectedState = addr.state || '';
       detectedCountry = addr.country || 'India';
+      fullAddress = buildReadableAddress(addr, data.display_name);
     }
   } catch (e) {
     console.warn('[locationHelper] LocationIQ geocode error:', e);
   }
 
   // 2. Fallback: OpenStreetMap Nominatim Reverse Geocoding
-  if (!detectedCity) {
+  if (!detectedCity || !fullAddress) {
     try {
-      const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=14&addressdetails=1`;
+      const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`;
       const res = await fetch(osmUrl, {
         headers: { 'Accept-Language': 'en' },
         signal: AbortSignal.timeout(6000)
@@ -111,9 +128,10 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
       if (res.ok) {
         const data = await res.json();
         const addr = data.address || {};
-        detectedCity = addr.city || addr.town || addr.municipality || addr.village || addr.suburb || addr.county || addr.state_district || '';
-        detectedState = addr.state || '';
-        detectedCountry = addr.country || 'India';
+        if (!detectedCity) detectedCity = addr.city || addr.town || addr.municipality || addr.village || addr.suburb || addr.county || addr.state_district || '';
+        if (!detectedState) detectedState = addr.state || '';
+        if (!detectedCountry) detectedCountry = addr.country || 'India';
+        if (!fullAddress) fullAddress = buildReadableAddress(addr, data.display_name);
       }
     } catch (e) {
       console.warn('[locationHelper] Nominatim geocode error:', e);
@@ -130,6 +148,9 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
         detectedCity = data.city || data.locality || data.localityInfo?.administrative?.[3]?.name || data.localityInfo?.administrative?.[2]?.name || '';
         detectedState = data.principalSubdivision || '';
         detectedCountry = data.countryName || 'India';
+        if (!fullAddress && detectedCity) {
+          fullAddress = [data.locality, detectedCity, detectedState, detectedCountry].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+        }
       }
     } catch (e) {
       console.warn('[locationHelper] BigDataCloud geocode error:', e);
@@ -145,7 +166,7 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
   } else if (detectedState && detectedCountry) {
     formattedLocation = `${detectedState}, ${detectedCountry}`;
   } else if (latitude && longitude) {
-    formattedLocation = `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`;
+    formattedLocation = `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`;
   }
 
   return {
@@ -153,6 +174,7 @@ export const reverseGeocodeCoords = async (latitude, longitude) => {
     state: detectedState,
     country: detectedCountry || 'India',
     formattedLocation,
+    fullAddress: fullAddress || formattedLocation,
     coordinates: { latitude, longitude }
   };
 };
@@ -198,16 +220,50 @@ export const requestBrowserGpsLocation = async () => {
     throw new Error('Geolocation is not supported by your browser');
   }
 
-  const pos = await new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 15000, // 15 seconds so user has time to click "Allow"
-      maximumAge: 0   // Fresh real-time GPS hardware coordinates
+  let pos;
+  try {
+    pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 30000
+      });
     });
-  });
+  } catch (geoErr) {
+    // Fallback to standard Wi-Fi / network location when high-accuracy GPS times out on desktop
+    if (geoErr?.code === 2 || geoErr?.code === 3) {
+      try {
+        pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 300000
+          });
+        });
+      } catch (fallbackErr) {
+        if (fallbackErr?.code === 1) {
+          throw new Error('Location permission denied. Please allow GPS access in your browser settings or enter your address manually.');
+        }
+        if (fallbackErr?.code === 2) {
+          throw new Error('Unable to determine your GPS position. Please check device location services or enter your address manually.');
+        }
+        if (fallbackErr?.code === 3) {
+          throw new Error('GPS location request timed out. Please try again or enter your address manually.');
+        }
+        throw new Error(fallbackErr?.message || 'Failed to get GPS location.');
+      }
+    } else if (geoErr?.code === 1) {
+      throw new Error('Location permission denied. Please allow GPS access in your browser settings or enter your address manually.');
+    } else {
+      throw new Error(geoErr?.message || 'Failed to get GPS location.');
+    }
+  }
 
   const { latitude, longitude } = pos.coords;
   const result = await reverseGeocodeCoords(latitude, longitude);
+  if (!result.fullAddress && !result.formattedLocation) {
+    throw new Error('Could not resolve a readable address from your GPS coordinates. Please enter your address manually.');
+  }
 
   if (result.formattedLocation) {
     saveUserLocation(result.formattedLocation, result.coordinates);

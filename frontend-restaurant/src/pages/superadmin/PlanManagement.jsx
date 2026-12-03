@@ -187,6 +187,23 @@ const PlanManagement = () => {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <button
+                                        onClick={async () => {
+                                            try {
+                                                await api.put(`/super-admin/plans/${plan._id}`, { isActive: !plan.isActive });
+                                                toast.success(`Plan "${plan.name}" ${plan.isActive ? 'deactivated' : 'activated'}!`);
+                                                fetchPlans();
+                                            } catch (err) {
+                                                toast.error(err.response?.data?.message || 'Failed to update plan status');
+                                            }
+                                        }}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${plan.isActive
+                                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                                            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                            }`}
+                                    >
+                                        {plan.isActive ? 'Deactivate' : 'Activate'}
+                                    </button>
+                                    <button
                                         onClick={() => handleOpenModal(plan)}
                                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gray-50 hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all border border-gray-200 dark:border-slate-700 cursor-pointer"
                                     >
@@ -223,7 +240,7 @@ const PlanManagement = () => {
                                     <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 rounded-2xl flex items-center justify-between">
                                         <div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Yearly (Per Month)</span>
+                                                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Annual Billing</span>
                                                 {plan.monthlyPrice > 0 && plan.yearlyPrice > 0 && plan.yearlyPrice < plan.monthlyPrice && (
                                                     <span className="text-[10px] font-black bg-emerald-200 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 px-2 py-0.5 rounded-full">
                                                         Save {Math.round((1 - plan.yearlyPrice / plan.monthlyPrice) * 100)}%
@@ -232,7 +249,7 @@ const PlanManagement = () => {
                                             </div>
                                             <div className="text-2xl font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
                                                 ₹{(plan.yearlyPrice || 0).toLocaleString('en-IN')}
-                                                <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400">/mo</span>
+                                                <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400">/yr</span>
                                             </div>
                                         </div>
                                         <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
@@ -319,7 +336,7 @@ const PlanManagement = () => {
                                         <p className="text-xs text-gray-400 mt-1">Per month billing</p>
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-bold text-gray-700 mb-1">Yearly Price (₹/mo)</label>
+                                        <label className="block text-sm font-bold text-gray-700 mb-1">Yearly Price (₹/yr)</label>
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-sm">₹</span>
                                             <input
@@ -334,7 +351,7 @@ const PlanManagement = () => {
                                                 className="w-full pl-7 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
                                             />
                                         </div>
-                                        <p className="text-xs text-gray-400 mt-1">Per month when billed yearly</p>
+                                        <p className="text-xs text-gray-400 mt-1">Per year billing</p>
                                     </div>
                                 </div>
 

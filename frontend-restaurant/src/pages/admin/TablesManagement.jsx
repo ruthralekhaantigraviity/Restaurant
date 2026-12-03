@@ -192,7 +192,11 @@ const TablesManagement = () => {
     };
 
     const handlePrintQr = () => {
-        const printWindow = window.open('', '_blank');
+        const printWindow = window.open('', '_blank', 'width=520,height=640');
+        if (!printWindow) {
+            toast.error('Please allow popups to print the QR card');
+            return;
+        }
         const codeUrl = getQrUrl(selectedTable);
         const svgEl = document.getElementById(`table-qr-svg-${selectedTable?._id || selectedTable?.tableNumber}`);
         const svgHtml = svgEl ? svgEl.outerHTML : '';
@@ -254,9 +258,11 @@ const TablesManagement = () => {
                     </div>
                     <script>
                         window.onload = function() {
-                            window.print();
-                            window.close();
-                        }
+                            setTimeout(function() {
+                                window.focus();
+                                window.print();
+                            }, 200);
+                        };
                     </script>
                 </body>
             </html>
@@ -278,6 +284,7 @@ const TablesManagement = () => {
         downloadLink.click();
         document.body.removeChild(downloadLink);
         URL.revokeObjectURL(svgUrl);
+        toast.success(`Table ${selectedTable.tableNumber} QR code downloaded`);
     };
 
     const filteredTables = tables.filter(t =>
@@ -558,7 +565,7 @@ const TablesManagement = () => {
             {isQrModalOpen && selectedTable && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
                     <div className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm" onClick={() => setIsQrModalOpen(false)}></div>
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm relative z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col p-4 sm:p-5 items-center text-center dark:bg-slate-900">
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto relative z-10 animate-in fade-in zoom-in-95 duration-200 flex flex-col p-5 items-center text-center dark:bg-slate-900">
                         <button
                             onClick={() => setIsQrModalOpen(false)}
                             className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer p-1"
@@ -662,9 +669,9 @@ const TablesManagement = () => {
                             <ExternalLink size={13} />
                         </a>
 
-                        <div className="w-full mb-3 text-left">
-                            <div className="p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-100 text-xs flex items-center justify-between gap-2">
-                                <span className="text-emerald-800 font-mono text-[10px] sm:text-[11px] truncate flex-1 select-all">
+                        <div className="w-full min-w-0 mb-3 text-left">
+                            <div className="p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-100 text-xs flex items-center justify-between gap-2 min-w-0">
+                                <span className="text-emerald-800 font-mono text-[10px] sm:text-[11px] truncate min-w-0 flex-1 select-all">
                                     {getQrUrl(selectedTable)}
                                 </span>
                                 <button

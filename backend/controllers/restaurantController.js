@@ -675,7 +675,7 @@ export const updateMyRestaurant = async (req, res) => {
             return res.status(404).json({ message: 'No restaurant associated with this user' });
         }
         
-        const { name, contactEmail, phone, address, currency, timezone, features, restaurantConfig } = req.body;
+        const { name, contactEmail, phone, address, currency, timezone, features, restaurantConfig, workingHours } = req.body;
         
         const restaurant = await Restaurant.findById(req.user.restaurantId);
         if (restaurant) {
@@ -683,6 +683,14 @@ export const updateMyRestaurant = async (req, res) => {
             restaurant.contactEmail = contactEmail !== undefined ? contactEmail : restaurant.contactEmail;
             restaurant.phone = phone !== undefined ? phone : restaurant.phone;
             restaurant.address = address !== undefined ? address : restaurant.address;
+            if (Array.isArray(workingHours) && workingHours.length > 0) {
+                restaurant.workingHours = workingHours.map(w => ({
+                    day: w.day,
+                    openTime: w.openTime || '09:00',
+                    closeTime: w.closeTime || '22:00',
+                    isClosed: Boolean(w.isClosed)
+                }));
+            }
             if (req.body.city) {
                 restaurant.city = req.body.city;
             } else if (address) {

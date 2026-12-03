@@ -31,6 +31,54 @@ const OrderTracking = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [progress, setProgress] = useState(1); // 1: Received, 2: Preparing, 3: Next Step, 4: Final Step
     const [requestLoading, setRequestLoading] = useState(null);
+    const [showSupportModal, setShowSupportModal] = useState(false);
+    const [supportSubject, setSupportSubject] = useState('');
+    const [supportCategory, setSupportCategory] = useState('Orders');
+    const [supportDescription, setSupportDescription] = useState('');
+    const [submittingTicket, setSubmittingTicket] = useState(false);
+    const [orderTickets, setOrderTickets] = useState([]);
+
+    const fetchOrderTickets = useCallback(async () => {
+        if (!api || !id) return;
+        try {
+            const res = await api.get(`/support/tickets?orderId=${id}`);
+            if (Array.isArray(res.data)) {
+                setOrderTickets(res.data);
+            }
+        } catch (_) {}
+    }, [api, id]);
+
+    useEffect(() => {
+        fetchOrderTickets();
+    }, [fetchOrderTickets]);
+
+    const handleSubmitSupportQuery = async (e) => {
+        e.preventDefault();
+        if (!supportSubject.trim() || !supportDescription.trim()) {
+            toast.error('Please enter both a subject and description for your query.');
+            return;
+        }
+        if (submittingTicket) return;
+        setSubmittingTicket(true);
+        try {
+            const { data } = await api.post('/support/tickets', {
+                orderId: id,
+                subject: supportSubject.trim(),
+                category: supportCategory,
+                description: supportDescription.trim(),
+                priority: 'Medium'
+            });
+            toast.success(`Support ticket ${data?.ticketId || ''} submitted!`);
+            setSupportSubject('');
+            setSupportDescription('');
+            setShowSupportModal(false);
+            fetchOrderTickets();
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to submit support query.');
+        } finally {
+            setSubmittingTicket(false);
+        }
+    };
 
     const fetchOrder = useCallback(async (isManualRefresh = false) => {
         if (isManualRefresh) setRefreshing(true);
@@ -619,6 +667,118 @@ const OrderTracking = () => {
                         <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center text-sm font-black text-gray-900 dark:text-white">
                             <span>Total Bill</span>
                             <span className="text-base text-orange-600 font-mono">₹{(order.totalPrice || 0).toFixed(2)}</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Customer Support & Order Queries */}
+                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center shrink-0">
+                                <MessageSquare size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-sm text-gray-900 dark:text-white">Need Help with This Order?</h3>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">Raise a support query for missing items, delays, or billing issues.</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowSupportModal(true)}
+                            className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer shrink-0"
+                        >
+                            Help / Raise a Query
+                        </button>
+                    </div>
+
+                    {orderTickets.length > 0 && (
+                        <div className="pt-3 border-t border-gray-100 dark:border-slate-800 space-y-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Your Submitted Queries</p>
+                            {orderTickets.map(t => (
+                                <div key={t._id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="text-[11px] font-mono font-bold text-orange-600">{t.ticketId}</span>
+                                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{t.subject}</span>
+                                        </div>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{t.description}</p>
+                                    </div>
+                                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 shrink-0">
+                                        {t.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {showSupportModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-100 dark:border-slate-800 shadow-2xl space-y-4">
+                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                                <div>
+                                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Contact Support</h3>
+                                    <p className="text-[11px] text-slate-400 font-semibold">Order #{String(id).slice(-6).toUpperCase()}</p>
+                                </div>
+                                <button type="button" onClick={() => setShowSupportModal(false)} className="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
+                            </div>
+                            <form onSubmit={handleSubmitSupportQuery} className="space-y-3.5">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Category *</label>
+                                    <select
+                                        value={supportCategory}
+                                        onChange={(e) => setSupportCategory(e.target.value)}
+                                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none focus:border-orange-500"
+                                    >
+                                        <option value="Orders">Order Issue</option>
+                                        <option value="Delivery">Delivery Delay / Rider</option>
+                                        <option value="Billing">Payment / Billing</option>
+                                        <option value="Kitchen">Food Quality / Missing Item</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Subject *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        maxLength={120}
+                                        value={supportSubject}
+                                        onChange={(e) => setSupportSubject(e.target.value)}
+                                        placeholder="e.g. Missing item in my order"
+                                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none focus:border-orange-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Description *</label>
+                                    <textarea
+                                        required
+                                        rows="3"
+                                        maxLength={1000}
+                                        value={supportDescription}
+                                        onChange={(e) => setSupportDescription(e.target.value)}
+                                        placeholder="Describe your issue clearly..."
+                                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none focus:border-orange-500 resize-none"
+                                    />
+                                </div>
+                                <div className="flex gap-2.5 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSupportModal(false)}
+                                        className="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={submittingTicket}
+                                        className="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60 cursor-pointer"
+                                    >
+                                        {submittingTicket ? 'Submitting...' : 'Submit Query'}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 )}

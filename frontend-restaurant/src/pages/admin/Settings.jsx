@@ -12,6 +12,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ThemeSettingCard } from '../../components/ThemeToggle';
 import { getApiUrl } from '../../utils/axiosInstance';
 import { filterIndianMobile, isValidIndianMobile } from '../../utils/phoneValidator';
+import PasswordStrengthMeter, { isStrongPassword } from '../../components/PasswordStrengthMeter';
 
 const OUTLET_PRESETS = [
     {
@@ -226,7 +227,18 @@ const Settings = () => {
     });
     const [showCurrentPassword, setShowCurrentPassword] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [changingPassword, setChangingPassword] = useState(false);
+
+    const DEFAULT_WORKING_HOURS = [
+        { day: 'Monday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Tuesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Wednesday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Thursday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Friday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Saturday', openTime: '09:00', closeTime: '22:00', isClosed: false },
+        { day: 'Sunday', openTime: '09:00', closeTime: '22:00', isClosed: false }
+    ];
 
     const [formData, setFormData] = useState({
         name: '',
@@ -234,6 +246,7 @@ const Settings = () => {
         phone: '',
         address: ''
     });
+    const [workingHours, setWorkingHours] = useState(() => DEFAULT_WORKING_HOURS.map(d => ({ ...d })));
 
     // POS & Outlet Operational Topics Configuration
     const [posConfig, setPosConfig] = useState({
@@ -288,8 +301,8 @@ const Settings = () => {
             toast.error('New password and confirm password do not match');
             return;
         }
-        if (passwordData.newPassword.length < 6) {
-            toast.error('Password must be at least 6 characters long');
+        if (!isStrongPassword(passwordData.newPassword)) {
+            toast.error('Password must be at least 8 characters and include uppercase, lowercase, number, and special character');
             return;
         }
         setChangingPassword(true);
@@ -339,6 +352,9 @@ const Settings = () => {
                         phone: (/^[6-9]\d{9}$/.test(String(res.data.phone || '').replace(/\D/g, '')) ? String(res.data.phone).replace(/\D/g, '') : '9658741230'),
                         address: res.data.address || ''
                     });
+                    if (Array.isArray(res.data.workingHours) && res.data.workingHours.length > 0) {
+                        setWorkingHours(res.data.workingHours);
+                    }
                     setSubscription(res.data.subscription);
                     if (res.data.logo) {
                         setCurrentLogo(getLogoUrl(res.data.logo));
@@ -437,6 +453,7 @@ const Settings = () => {
                 contactEmail: formData.contactEmail,
                 phone: formData.phone,
                 address: formData.address,
+                workingHours,
             };
             if (removeLogo) {
                 payload.removeLogo = true;
@@ -1714,8 +1731,8 @@ const Settings = () => {
                                             value={passwordData.newPassword}
                                             onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
                                             required
-                                            minLength={6}
-                                            placeholder="Enter new password (min. 6 characters)"
+                                            minLength={8}
+                                            placeholder="Enter new password (min. 8 characters)"
                                             className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-green-100 transition-all pr-10"
                                         />
                                         <button
@@ -1726,26 +1743,44 @@ const Settings = () => {
                                             {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                         </button>
                                     </div>
+                                    <PasswordStrengthMeter password={passwordData.newPassword} className="mt-2" />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Confirm New Password</label>
-                                    <input
-                                        type="password"
-                                        value={passwordData.confirmPassword}
-                                        onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                                        required
-                                        placeholder="Re-enter new password"
-                                        className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-green-100 transition-all"
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            type={showConfirmPassword ? 'text' : 'password'}
+                                            value={passwordData.confirmPassword}
+                                            onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                                            required
+                                            placeholder="Re-enter new password"
+                                            className={`w-full px-4 py-2.5 pr-10 bg-gray-50 dark:bg-slate-800 border rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 transition-all ${
+                                                passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword
+                                                    ? 'border-red-400 focus:border-red-500 focus:ring-red-100 dark:border-red-500/70'
+                                                    : 'border-gray-200 dark:border-slate-700 focus:border-green-500 focus:ring-green-100'
+                                            }`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirmPassword(prev => !prev)}
+                                            aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                        >
+                                            {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
+                                    {passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword && (
+                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Passwords do not match</p>
+                                    )}
                                 </div>
                             </div>
 
                             <div className="pt-6 border-t border-gray-100 dark:border-slate-800 flex justify-end">
                                 <button
                                     type="submit"
-                                    disabled={changingPassword}
-                                    className="bg-green-600 hover:bg-green-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all flex items-center gap-2 text-sm shadow-md shadow-green-900/10 disabled:opacity-70 cursor-pointer"
+                                    disabled={changingPassword || (passwordData.confirmPassword.length > 0 && passwordData.newPassword !== passwordData.confirmPassword)}
+                                    className="bg-green-600 hover:bg-green-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all flex items-center gap-2 text-sm shadow-md shadow-green-900/10 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                                 >
                                     {changingPassword ? (
                                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
@@ -1916,6 +1951,59 @@ const Settings = () => {
                                             className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-green-100 transition-all"
                                             placeholder="e.g. 123 Main St, City"
                                         />
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 border-t border-gray-100 dark:border-slate-800 pt-8">
+                                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1" style={{ fontFamily: 'Poppins, sans-serif' }}>Working Hours</h3>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-4">Configure daily opening and closing hours for your restaurant.</p>
+                                    <div className="bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200 dark:border-slate-700 rounded-xl p-4 space-y-2.5">
+                                        {workingHours.map((wh, idx) => (
+                                            <div key={wh.day} className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 py-1.5 border-b border-gray-100 dark:border-slate-800 last:border-0">
+                                                <span className="sm:col-span-3 text-xs font-bold text-gray-800 dark:text-slate-200">{wh.day}</span>
+                                                <div className="sm:col-span-3 flex items-center gap-1.5">
+                                                    <span className="text-[11px] text-gray-400">Open</span>
+                                                    <input
+                                                        type="time"
+                                                        disabled={wh.isClosed}
+                                                        value={wh.openTime}
+                                                        onChange={(e) => {
+                                                            const next = [...workingHours];
+                                                            next[idx] = { ...next[idx], openTime: e.target.value };
+                                                            setWorkingHours(next);
+                                                        }}
+                                                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-xs disabled:opacity-40"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-3 flex items-center gap-1.5">
+                                                    <span className="text-[11px] text-gray-400">Close</span>
+                                                    <input
+                                                        type="time"
+                                                        disabled={wh.isClosed}
+                                                        value={wh.closeTime}
+                                                        onChange={(e) => {
+                                                            const next = [...workingHours];
+                                                            next[idx] = { ...next[idx], closeTime: e.target.value };
+                                                            setWorkingHours(next);
+                                                        }}
+                                                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-xs disabled:opacity-40"
+                                                    />
+                                                </div>
+                                                <label className="sm:col-span-3 flex items-center sm:justify-end gap-2 cursor-pointer text-xs font-semibold text-gray-600 dark:text-slate-300">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(wh.isClosed)}
+                                                        onChange={(e) => {
+                                                            const next = [...workingHours];
+                                                            next[idx] = { ...next[idx], isClosed: e.target.checked };
+                                                            setWorkingHours(next);
+                                                        }}
+                                                        className="rounded border-gray-300 text-green-600"
+                                                    />
+                                                    Closed
+                                                </label>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
 

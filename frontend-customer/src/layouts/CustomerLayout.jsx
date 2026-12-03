@@ -31,8 +31,10 @@ const CustomerLayout = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const isMobile = isMobileApp();
+    const isAuthRoute = ['/login', '/register', '/customer/login', '/customer/register'].some(p => location.pathname.startsWith(p));
+    const shouldHideNav = isAuthRoute || (isMobile && !user);
     const isLandingPage = !isMobile && (location.pathname === '/' || location.pathname === '/explore');
-    const isNative = isMobile;
+    const isTopLevelTab = ['/', '/explore', '/menu', '/restaurants', '/outlets', '/reservations', '/profile', '/dashboard'].includes(location.pathname);
 
     // Current section title for top header breadcrumb
     const currentTab = new URLSearchParams(location.search).get('tab') || 'profile';
@@ -121,26 +123,28 @@ const CustomerLayout = () => {
                 restaurants={restaurants}
             />
 
-            {!isLandingPage && (
-                <header className={`bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 fixed top-0 left-0 right-0 z-40 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 ${isNative ? 'pt-8' : 'pt-[env(safe-area-inset-top,0px)]'}`}>
-                    <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-[76px] flex items-center justify-between gap-1.5 sm:gap-4">
+            {!shouldHideNav && !isLandingPage && (
+                <header className="bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 fixed top-0 left-0 right-0 z-40 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 pt-[env(safe-area-inset-top,0px)] max-w-full overflow-x-hidden">
+                    <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 h-14 sm:h-[76px] flex items-center justify-between gap-2 sm:gap-4 w-full">
                         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
-                            {/* Back Button */}
-                            <button
-                                type="button"
-                                onClick={() => window.history.back()}
-                                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-300 text-slate-700 dark:text-slate-200 transition-colors shrink-0 flex items-center justify-center border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer"
-                                aria-label="Go Back"
-                                title="Go Back"
-                            >
-                                <ArrowLeft size={16} className="text-slate-700 dark:text-slate-200 stroke-[2.2]" />
-                            </button>
+                            {/* Back Button - shown only on detail/sub-pages, never on top-level tabs or auth */}
+                            {!isTopLevelTab && (
+                                <button
+                                    type="button"
+                                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(isMobile ? '/menu' : '/'))}
+                                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-300 text-slate-700 dark:text-slate-200 transition-colors shrink-0 flex items-center justify-center border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer"
+                                    aria-label="Go Back"
+                                    title="Go Back"
+                                >
+                                    <ArrowLeft size={16} className="text-slate-700 dark:text-slate-200 stroke-[2.2]" />
+                                </button>
+                            )}
 
-                            <Link to={isMobile ? "/menu" : "/"} className="flex items-center gap-1.5 sm:gap-2 shrink-0 group ml-0.5">
+                            <Link to={isMobile ? "/menu" : "/"} className="flex items-center gap-1.5 sm:gap-2 shrink-0 group">
                                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-md shadow-[#FF5A1F]/25 group-hover:scale-105 transition-transform shrink-0">
-                                    <UtensilsCrossed size={17} className="stroke-[2.2]" />
+                                    <UtensilsCrossed size={16} className="stroke-[2.2]" />
                                 </div>
-                                <span className="text-base sm:text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-none">
+                                <span className="text-[17px] sm:text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-none whitespace-nowrap">
                                     Food<span className="text-[#FF5A1F]">Nest</span>
                                 </span>
                             </Link>
@@ -172,13 +176,12 @@ const CustomerLayout = () => {
                             <Link to="/explore" className={`relative py-1.5 transition-colors ${location.pathname === '/' || location.pathname === '/explore' ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F]'}`}>Home</Link>
                             <Link to="/explore#featured-restaurants" className="text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors py-1.5">Restaurants</Link>
                             <Link to="/menu" className={`relative py-1.5 transition-colors ${location.pathname.startsWith('/menu') ? 'text-[#FF5A1F] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#FF5A1F] after:rounded-full' : 'text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F]'}`}>Menu</Link>
-                            <Link to="/explore#how-it-works" className="text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors py-1.5">About Us</Link>
                         </nav>
 
-                        <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto pr-1 sm:pr-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
                             {/* Top Navbar Live Order Tracking Button */}
                             {user && activeOrders.length > 0 && (
-                                <div className="relative" ref={trackRef}>
+                                <div className="relative shrink-0" ref={trackRef}>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -198,7 +201,7 @@ const CustomerLayout = () => {
                                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF5A1F] opacity-75"></span>
                                             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF5A1F]"></span>
                                         </span>
-                                        <span className="hidden xs:inline">Track</span>
+                                        <span className="hidden sm:inline">Track</span>
                                         <span>({activeOrders.length})</span>
                                         {activeOrders.length > 1 && <ChevronDown size={11} />}
                                     </button>
@@ -245,12 +248,13 @@ const CustomerLayout = () => {
                                 </div>
                             )}
 
-                            <div className="flex items-center gap-1 sm:gap-2">
+                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                                 <button
                                     type="button"
                                     onClick={() => setIsWishlistOpen(true)}
-                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
+                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
                                     title="Wishlist"
+                                    aria-label="Wishlist"
                                 >
                                     <Heart size={17} />
                                     {wishlist && wishlist.length > 0 && (
@@ -262,8 +266,9 @@ const CustomerLayout = () => {
                                 <button
                                     type="button"
                                     onClick={() => setIsCartOpen(true)}
-                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
-                                    title="Cart"
+                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
+                                    title="Cart / Orders"
+                                    aria-label="Cart"
                                 >
                                     <ShoppingBag size={17} />
                                     {cartCount > 0 && (
@@ -282,23 +287,23 @@ const CustomerLayout = () => {
                                             navigate('/profile?tab=orders');
                                         }
                                     }}
-                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
+                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
                                     title="Notifications & Order Updates"
                                     aria-label="Notifications"
                                 >
                                     <Bell size={17} />
                                     {activeOrders.length > 0 && (
-                                        <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
+                                        <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#0d1527]" />
                                     )}
                                 </button>
-                                <ThemeToggle iconSize={17} />
+                                <ThemeToggle iconSize={17} className="w-8 h-8 shrink-0" />
                             </div>
 
                             {/* Profile Avatar or User Icon - Guaranteed 100% Visible on Mobile View */}
                             {user ? (
                                 <Link
                                     to="/profile?tab=profile"
-                                    className="w-8 h-8 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center text-xs font-black shadow-xs ring-2 ring-orange-200 shrink-0 hover:opacity-95 transition-all ml-0.5"
+                                    className="w-8 h-8 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center text-xs font-black shadow-xs ring-2 ring-orange-200 dark:ring-orange-900/60 shrink-0 hover:opacity-95 transition-all"
                                     title={'Profile: ' + (user.name || 'User')}
                                     aria-label="Profile"
                                 >
@@ -307,7 +312,7 @@ const CustomerLayout = () => {
                             ) : (
                                 <Link
                                     to="/customer/login"
-                                    className="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full sm:rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF5A1F] border border-orange-200 flex items-center justify-center transition-colors shrink-0 shadow-xs ml-0.5"
+                                    className="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full sm:rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF5A1F] border border-orange-200 flex items-center justify-center transition-colors shrink-0 shadow-xs"
                                     title="Sign In / Profile"
                                     aria-label="Sign In / Profile"
                                 >
@@ -320,63 +325,68 @@ const CustomerLayout = () => {
                 </header>
             )}
 
-            <main className={`flex-grow ${isLandingPage ? (isNative ? 'pt-8 pb-20 md:pb-0' : 'pt-0 pb-20 md:pb-0') : (isNative ? 'pt-[calc(56px+32px)] sm:pt-[76px] pb-20 md:pb-8' : 'pt-[calc(56px+env(safe-area-inset-top,0px))] sm:pt-[76px] pb-20 md:pb-8')}`}>
+            <main className={`flex-grow ${shouldHideNav ? 'pt-0 pb-0' : isLandingPage ? 'pt-0 pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-0' : 'pt-[calc(56px+env(safe-area-inset-top,0px))] sm:pt-[76px] pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-8'}`}>
                 <Outlet />
             </main>
 
-            {/* Mobile Bottom Navigation (Zomato-style: Food Delivery, Restaurants, Dine In, Orders, Profile) */}
-            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-2 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors duration-200">
-                <Link
-                    to="/menu"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/menu') || (isMobile && (location.pathname === '/' || location.pathname === '/explore'))
-                        ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
-                        }`}
+            {/* Mobile Bottom Navigation (Zomato-style: Food, Dining, Dine In, Orders, Profile) */}
+            {!shouldHideNav && (
+                <nav
+                    aria-label="Mobile Navigation"
+                    className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pt-2 px-1 grid grid-cols-5 items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transition-colors duration-200 w-full max-w-full"
                 >
-                    <UtensilsCrossed size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Food</span>
-                </Link>
-                <Link
-                    to="/restaurants"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/restaurants') || location.pathname.startsWith('/outlets')
-                        ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
-                        }`}
-                >
-                    <Store size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Dining</span>
-                </Link>
-                <Link
-                    to="/reservations"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/reservations')
-                        ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
-                        }`}
-                >
-                    <CalendarDays size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Dine In</span>
-                </Link>
-                <Link
-                    to="/profile?tab=orders"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile') && currentTab === 'orders'
-                        ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
-                        }`}
-                >
-                    <Clock size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Orders</span>
-                </Link>
-                <Link
-                    to="/profile?tab=profile"
-                    className={`flex flex-col items-center transition-colors ${location.pathname.startsWith('/profile') && currentTab !== 'orders'
-                        ? 'text-[#FF5A1F]'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
-                        }`}
-                >
-                    <User size={19} className="stroke-[2.2]" />
-                    <span className="text-[10px] font-bold mt-1">Profile</span>
-                </Link>
-            </div>
+                    <Link
+                        to="/menu"
+                        className={`flex flex-col items-center justify-center py-0.5 min-w-0 transition-colors ${location.pathname.startsWith('/menu') || (isMobile && (location.pathname === '/' || location.pathname === '/explore'))
+                            ? 'text-[#FF5A1F]'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                            }`}
+                    >
+                        <UtensilsCrossed size={19} className="stroke-[2.2] shrink-0" />
+                        <span className="text-[10px] leading-tight font-bold mt-1 truncate max-w-full">Food</span>
+                    </Link>
+                    <Link
+                        to="/restaurants"
+                        className={`flex flex-col items-center justify-center py-0.5 min-w-0 transition-colors ${location.pathname.startsWith('/restaurants') || location.pathname.startsWith('/outlets')
+                            ? 'text-[#FF5A1F]'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                            }`}
+                    >
+                        <Store size={19} className="stroke-[2.2] shrink-0" />
+                        <span className="text-[10px] leading-tight font-bold mt-1 truncate max-w-full">Dining</span>
+                    </Link>
+                    <Link
+                        to="/reservations"
+                        className={`flex flex-col items-center justify-center py-0.5 min-w-0 transition-colors ${location.pathname.startsWith('/reservations')
+                            ? 'text-[#FF5A1F]'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                            }`}
+                    >
+                        <CalendarDays size={19} className="stroke-[2.2] shrink-0" />
+                        <span className="text-[10px] leading-tight font-bold mt-1 truncate max-w-full">Dine In</span>
+                    </Link>
+                    <Link
+                        to="/profile?tab=orders"
+                        className={`flex flex-col items-center justify-center py-0.5 min-w-0 transition-colors ${location.pathname.startsWith('/profile') && currentTab === 'orders'
+                            ? 'text-[#FF5A1F]'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                            }`}
+                    >
+                        <Clock size={19} className="stroke-[2.2] shrink-0" />
+                        <span className="text-[10px] leading-tight font-bold mt-1 truncate max-w-full">Orders</span>
+                    </Link>
+                    <Link
+                        to="/profile?tab=profile"
+                        className={`flex flex-col items-center justify-center py-0.5 min-w-0 transition-colors ${location.pathname.startsWith('/profile') && currentTab !== 'orders'
+                            ? 'text-[#FF5A1F]'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100'
+                            }`}
+                    >
+                        <User size={19} className="stroke-[2.2] shrink-0" />
+                        <span className="text-[10px] leading-tight font-bold mt-1 truncate max-w-full">Profile</span>
+                    </Link>
+                </nav>
+            )}
 
             {!isMobile && !isLandingPage && !location.pathname.startsWith('/profile') && !location.pathname.startsWith('/dashboard') && (
                 <footer className="bg-slate-950 text-slate-300 py-12 border-t border-slate-800">
@@ -406,7 +416,6 @@ const CustomerLayout = () => {
                                 <li><Link to="/explore" className="hover:text-[#FF5A1F] transition-colors">Home</Link></li>
                                 <li><Link to="/explore#featured-restaurants" className="hover:text-[#FF5A1F] transition-colors">Restaurants</Link></li>
                                 <li><Link to="/menu" className="hover:text-[#FF5A1F] transition-colors">Menu</Link></li>
-                                <li><Link to="/explore#how-it-works" className="hover:text-[#FF5A1F] transition-colors">About Us</Link></li>
                             </ul>
                         </div>
 

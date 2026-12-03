@@ -129,15 +129,46 @@ const generateTicketId = async () => {
 // @access  Private (Enterprise Restaurant Only)
 export const createTicket = async (req, res) => {
     try {
+        const { subject, category, priority, description, branchId, orderId } = req.body;
+
+        if (!subject || !String(subject).trim() || !category || !description || !String(description).trim()) {
+            return res.status(400).json({ message: 'Subject, category, and description are required.' });
+        }
+
         let restaurantId = await getEffectiveRestaurantId(req.user);
-        if (!restaurantId && req.user.role !== 'SuperAdmin' && req.user.role !== 'SupportAgent') {
+        let resolvedBranchId = branchId || undefined;
+        let resolvedOrderId = undefined;
+
+        if (req.user.role === 'Customer') {
+            if (!orderId) {
+                return res.status(400).json({ message: 'Order ID is required when submitting an order support query.' });
+            }
+            const Order = (await import('../models/Order.js')).default;
+            const order = await Order.findById(orderId).select('user restaurantId branchId').lean();
+            if (!order) {
+                return res.status(404).json({ message: 'Order not found.' });
+            }
+            if (order.user && String(order.user) !== String(req.user._id)) {
+                return res.status(403).json({ message: 'You are not authorized to raise a support query for this order.' });
+            }
+            const duplicate = await Ticket.findOne({
+                customerId: req.user._id,
+                orderId: order._id,
+                subject: String(subject).trim(),
+                status: { $in: ['Open', 'Assigned', 'In Progress', 'Waiting for Customer'] }
+            }).lean();
+            if (duplicate) {
+                return res.status(409).json({ message: `An active support ticket (${duplicate.ticketId}) with this subject already exists for this order.` });
+            }
+            restaurantId = order.restaurantId;
+            resolvedBranchId = order.branchId || resolvedBranchId;
+            resolvedOrderId = order._id;
+        } else if (!restaurantId && req.user.role !== 'SuperAdmin' && req.user.role !== 'SupportAgent') {
             return res.status(400).json({
                 message: 'Restaurant profile not found for this account.'
             });
         }
 
-        const { subject, category, priority, description, branchId } = req.body;
-        
         let attachmentPaths = [];
         if (req.files && req.files.length > 0) {
             attachmentPaths = req.files.map(file => `/uploads/tickets/${file.filename}`);
@@ -148,11 +179,13 @@ export const createTicket = async (req, res) => {
         const ticket = new Ticket({
             ticketId: tktId,
             restaurantId: (restaurantId || req.user.restaurantId),
-            branchId: branchId || undefined,
-            subject,
+            branchId: resolvedBranchId,
+            customerId: req.user.role === 'Customer' ? req.user._id : undefined,
+            orderId: resolvedOrderId,
+            subject: String(subject).trim(),
             category,
             priority: priority || 'Medium',
-            description,
+            description: String(description).trim(),
             attachments: attachmentPaths,
             status: 'Open'
         });
@@ -223,7 +256,10 @@ export const getTickets = async (req, res) => {
         
         let query = {};
         
-        if (!isSuperAdminOrAgent) {
+        if (req.user.role === 'Customer') {
+            query.customerId = req.user._id;
+            if (req.query.orderId) query.orderId = req.query.orderId;
+        } else if (!isSuperAdminOrAgent) {
             // Restaurant Admin / staff can only see their own restaurant's tickets
             const restaurantId = await getEffectiveRestaurantId(req.user);
             if (restaurantId) {
@@ -292,7 +328,11 @@ export const getTicketById = async (req, res) => {
         }
 
         const isSuperAdminOrAgent = req.user.role === 'SuperAdmin' || req.user.role === 'SupportAgent';
-        if (!isSuperAdminOrAgent) {
+        if (req.user.role === 'Customer') {
+            if (!ticket.customerId || ticket.customerId.toString() !== req.user._id.toString()) {
+                return res.status(403).json({ message: 'Unauthorized access to this ticket.' });
+            }
+        } else if (!isSuperAdminOrAgent) {
             // Check ownership
             const userRestId = await getEffectiveRestaurantId(req.user);
             const ticketRestId = ticket.restaurantId?._id ? ticket.restaurantId._id.toString() : ticket.restaurantId?.toString();

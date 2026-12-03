@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import api, { getApiUrl } from '../utils/axiosInstance';
 import { buildDummyUpiQrUrl } from '../utils/subscriptionClient';
+import PasswordStrengthMeter, { isStrongPassword } from '../components/PasswordStrengthMeter';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
@@ -148,6 +149,7 @@ const StaffAuthPage = () => {
     const selectedPlan = watch('plan') || 'Free Trial';
     const isYearly = watch('billingCycle') === 'yearly';
     const isTrialSelected = selectedPlan === 'Free Trial' || selectedPlan.toLowerCase().includes('trial') || selectedPlan.toLowerCase().includes('free');
+    const watchedPassword = watch('password') || '';
 
     const onSubmitLogin = async (data) => {
         setLoading(true);
@@ -653,83 +655,125 @@ const StaffAuthPage = () => {
                 <h2 className="text-xl font-bold text-slate-900 mb-2">Create Restaurant Account</h2>
 
                 {/* Restaurant Name */}
-                <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
-                        <UtensilsCrossed size={18} />
+                <div>
+                    <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
+                            <UtensilsCrossed size={18} />
+                        </div>
+                        <input
+                            type="text"
+                            maxLength={80}
+                            placeholder="Restaurant / Business Name (starts with capital letter)"
+                            {...register('restaurantName', {
+                                required: 'Restaurant Name is required',
+                                minLength: { value: 2, message: 'Restaurant Name must be at least 2 characters' },
+                                maxLength: { value: 80, message: 'Restaurant Name cannot exceed 80 characters' },
+                                validate: (val) => {
+                                    const trimmed = String(val || '').trim();
+                                    if (!trimmed) return 'Restaurant Name is required';
+                                    if (!/^\p{Lu}/u.test(trimmed)) return 'Restaurant Name must start with an uppercase letter';
+                                    if (!/^\p{Lu}[\p{L}0-9\s&'.,-]{1,79}$/u.test(trimmed)) return 'Use only letters, numbers, spaces, and basic punctuation (& \' . , -)';
+                                    return true;
+                                }
+                            })}
+                            className={`w-full pl-11 pr-4 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.restaurantName ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
+                        />
                     </div>
-                    <input
-                        type="text"
-                        placeholder="Restaurant / Business Name"
-                        {...register('restaurantName', { required: 'Restaurant Name is required' })}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
-                    />
-                    {errors.restaurantName && <p className="text-xs text-red-500 mt-1 pl-1">{errors.restaurantName.message}</p>}
+                    {errors.restaurantName && <p className="text-xs text-red-500 mt-1 pl-1 font-medium">{errors.restaurantName.message}</p>}
                 </div>
 
                 {/* Owner Name */}
-                <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
-                        <UserIcon size={18} />
+                <div>
+                    <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
+                            <UserIcon size={18} />
+                        </div>
+                        <input
+                            type="text"
+                            maxLength={20}
+                            placeholder="Owner Full Name (starts with capital letter)"
+                            {...register('name', {
+                                required: 'Owner Name is required',
+                                minLength: { value: 2, message: 'Owner Name must be at least 2 characters' },
+                                maxLength: { value: 20, message: 'Owner Name cannot exceed 20 characters' },
+                                validate: (val) => {
+                                    const trimmed = String(val || '').trim();
+                                    if (/\d/.test(trimmed)) return 'Owner name cannot contain numbers';
+                                    if (trimmed.length > 20) return 'Owner name cannot exceed 20 characters';
+                                    if (!/^\p{Lu}/u.test(trimmed)) return 'Owner name must start with a capital letter';
+                                    if (!/^(?=.*\p{L})[\p{L}\s.'-]+$/u.test(trimmed)) return 'Enter a valid alphabetic name';
+                                    return true;
+                                }
+                            })}
+                            onKeyDown={(e) => {
+                                if (e.key && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                                    e.preventDefault();
+                                }
+                            }}
+                            onInput={(e) => {
+                                e.target.value = e.target.value.replace(/[0-9]/g, '');
+                            }}
+                            className={`w-full pl-11 pr-4 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.name ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
+                        />
                     </div>
-                    <input
-                        type="text"
-                        placeholder="Owner Full Name"
-                        {...register('name', { required: 'Owner Name is required' })}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
-                    />
-                    {errors.name && <p className="text-xs text-red-500 mt-1 pl-1">{errors.name.message}</p>}
+                    {errors.name && <p className="text-xs text-red-500 mt-1 pl-1 font-medium">{errors.name.message}</p>}
                 </div>
 
                 {/* Owner Email */}
-                <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
-                        <Mail size={18} />
+                <div>
+                    <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
+                            <Mail size={18} />
+                        </div>
+                        <input
+                            type="email"
+                            placeholder="Owner Email Address"
+                            {...register('email', {
+                                required: 'Email is required',
+                                pattern: { value: /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/, message: 'Invalid lowercase email address' },
+                                validate: (val) => !/[A-Z]/.test(val) || 'Only lowercase letters allowed in email'
+                            })}
+                            onInput={(e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9@._+-]/g, ''); }}
+                            onKeyDown={(e) => {
+                                if (e.key && e.key.length === 1 && /[A-Z]/.test(e.key)) {
+                                    e.preventDefault();
+                                    const start = e.target.selectionStart;
+                                    const end = e.target.selectionEnd;
+                                    const val = e.target.value;
+                                    e.target.value = val.substring(0, start) + e.key.toLowerCase() + val.substring(end);
+                                    e.target.setSelectionRange(start + 1, start + 1);
+                                    e.target.dispatchEvent(new Event('input', { bubbles: true }));
+                                }
+                            }}
+                            className={`w-full pl-11 pr-4 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.email ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
+                        />
                     </div>
-                    <input
-                        type="email"
-                        placeholder="Owner Email Address"
-                        {...register('email', {
-                            required: 'Email is required',
-                            pattern: { value: /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/, message: 'Invalid lowercase email address' },
-                            validate: (val) => !/[A-Z]/.test(val) || 'Only lowercase letters allowed in email'
-                        })}
-                        onInput={(e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9@._+-]/g, ''); }}
-                        onKeyDown={(e) => {
-                            if (e.key && e.key.length === 1 && /[A-Z]/.test(e.key)) {
-                                e.preventDefault();
-                                const start = e.target.selectionStart;
-                                const end = e.target.selectionEnd;
-                                const val = e.target.value;
-                                e.target.value = val.substring(0, start) + e.key.toLowerCase() + val.substring(end);
-                                e.target.setSelectionRange(start + 1, start + 1);
-                                e.target.dispatchEvent(new Event('input', { bubbles: true }));
-                            }
-                        }}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
-                    />
-                    {errors.email && <p className="text-xs text-red-500 mt-1 pl-1">{errors.email.message}</p>}
+                    {errors.email && <p className="text-xs text-red-500 mt-1 pl-1 font-medium">{errors.email.message}</p>}
                 </div>
 
                 {/* Owner Phone */}
-                <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
-                        <Phone size={18} />
+                <div>
+                    <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
+                            <Phone size={18} />
+                        </div>
+                        <input
+                            type="tel"
+                            inputMode="numeric"
+                            placeholder="Mobile Number (10 digits, starts with 6-9)"
+                            {...register('phoneNumber', {
+                                required: 'Phone number is required',
+                                pattern: { value: /^[6-9]\d{9}$/, message: 'Phone number must be exactly 10 digits starting with 6, 7, 8, or 9' }
+                            })}
+                            onInput={(e) => {
+                                let v = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                if (v.length > 0 && !/^[6-9]/.test(v)) v = '';
+                                e.target.value = v;
+                            }}
+                            className={`w-full pl-11 pr-4 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.phoneNumber ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
+                        />
                     </div>
-                    <input
-                        type="tel"
-                        placeholder="Mobile Number (10 digits, starts with 6-9)"
-                        {...register('phoneNumber', {
-                            required: 'Phone number is required',
-                            pattern: { value: /^[6-9]\d{9}$/, message: 'Phone number must be exactly 10 digits starting with 6, 7, 8, or 9' }
-                        })}
-                        onInput={(e) => {
-                            let v = e.target.value.replace(/\D/g, '').slice(0, 10);
-                            if (v.length > 0 && !/^[6-9]/.test(v)) v = '';
-                            e.target.value = v;
-                        }}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
-                    />
-                    {errors.phoneNumber && <p className="text-xs text-red-500 mt-1 pl-1">{errors.phoneNumber.message}</p>}
+                    {errors.phoneNumber && <p className="text-xs text-red-500 mt-1 pl-1 font-medium">{errors.phoneNumber.message}</p>}
                 </div>
 
                 {/* Restaurant Dietary / Food Type */}
@@ -763,19 +807,19 @@ const StaffAuthPage = () => {
                 </div>
 
                 {/* Password */}
-                <div className="group">
-                    <div className="relative">
+                <div className="space-y-2">
+                    <div className="relative group">
                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
                             <Lock size={18} />
                         </div>
                         <input
                             type={showPassword ? 'text' : 'password'}
-                            placeholder="Create Password"
+                            placeholder="Create Strong Password (min 8 chars)"
                             {...register('password', {
                                 required: 'Password is required',
-                                minLength: { value: 6, message: 'Password must be at least 6 characters long' }
+                                validate: (val) => isStrongPassword(val) || 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character'
                             })}
-                            className="w-full pl-11 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
+                            className={`w-full pl-11 pr-11 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.password ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                         />
                         <button
                             type="button"
@@ -785,12 +829,13 @@ const StaffAuthPage = () => {
                             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                     </div>
-                    {errors.password && <p className="text-xs text-red-500 mt-1 pl-1">{errors.password.message}</p>}
+                    {errors.password && <p className="text-xs text-red-500 pl-1 font-medium">{errors.password.message}</p>}
+                    <PasswordStrengthMeter password={watchedPassword} />
                 </div>
 
                 {/* Confirm Password */}
-                <div className="group">
-                    <div className="relative">
+                <div>
+                    <div className="relative group">
                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#FF5A1F]">
                             <Lock size={18} />
                         </div>
@@ -799,9 +844,10 @@ const StaffAuthPage = () => {
                             placeholder="Confirm Password"
                             {...register('confirmPassword', {
                                 required: 'Please confirm password',
+                                deps: ['password'],
                                 validate: val => val === watch('password') || 'Passwords do not match'
                             })}
-                            className="w-full pl-11 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100 transition-all"
+                            className={`w-full pl-11 pr-11 py-3 bg-slate-50 border rounded-xl text-sm outline-none transition-all ${errors.confirmPassword ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-slate-200 focus:border-[#FF5A1F] focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                         />
                         <button
                             type="button"
@@ -811,7 +857,7 @@ const StaffAuthPage = () => {
                             {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                     </div>
-                    {errors.confirmPassword && <p className="text-xs text-red-500 mt-1 pl-1">{errors.confirmPassword.message}</p>}
+                    {errors.confirmPassword && <p className="text-xs text-red-500 mt-1 pl-1 font-medium">{errors.confirmPassword.message}</p>}
                 </div>
 
                 <button

@@ -142,7 +142,7 @@ const RestaurantSetupWizard = ({ onComplete }) => {
     }
 
     return (
-        <div className="max-w-4xl mx-auto py-4 px-2 sm:px-6 animate-in fade-in duration-300">
+        <div className="w-full py-1 animate-in fade-in duration-300">
             {/* Header */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm mb-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

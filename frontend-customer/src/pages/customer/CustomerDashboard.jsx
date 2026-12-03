@@ -7,7 +7,7 @@ import {
     ChevronRight, LogOut, Wallet, Star, ShieldAlert,
     MapPin, Phone, Lock, Clock, Gift, User,
     Bike, Store, BellRing, Menu, X, ChevronDown, ChevronUp,
-    Camera, Edit2, Eye, ArrowLeft, CreditCard, Check, Mail
+    Camera, Edit2, Eye, EyeOff, ArrowLeft, CreditCard, Check, Mail
 } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import defaultApi, { getApiUrl, PROD_API_URL } from '../../utils/axiosInstance';
@@ -22,9 +22,10 @@ import DishDetailModal from '../../components/DishDetailModal';
 import { getSavedLocation, saveUserLocation, detectUserLocation, filterRestaurantsForLocation, matchesRestaurantLocation, EVENT_LOCATION_UPDATED } from '../../utils/locationHelper';
 import { Navigation, Loader2 } from 'lucide-react';
 import { getOrderReadyTimeInfo } from '../../utils/orderReadyHelper';
+import PasswordStrengthMeter, { isStrongPassword } from '../../components/PasswordStrengthMeter';
 
 const CustomerDashboard = () => {
-    const { user, logout, api } = useCustomerAuth();
+    const { user, logout, api, updateUser, refreshProfile } = useCustomerAuth();
 
     // Safely get Cart context values with fallbacks
     const cartContext = useCart() || {};
@@ -115,11 +116,84 @@ const [loadingMyReviews, setLoadingMyReviews] = useState(false);
 
 // Profile Form State
 const [profileName, setProfileName] = useState(user?.name || '');
-const [profilePhone, setProfilePhone] = useState(user?.phoneNumber || '');
+const [profilePhone, setProfilePhone] = useState(user?.phoneNumber || user?.phone || '');
 const [profileAddress, setProfileAddress] = useState(user?.address || '');
 const [currentPassword, setCurrentPassword] = useState('');
 const [newPassword, setNewPassword] = useState('');
+const [confirmNewPassword, setConfirmNewPassword] = useState('');
+const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
 const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+const [uploadingPhoto, setUploadingPhoto] = useState(false);
+const profilePhotoInputRef = useRef(null);
+
+const handleProfilePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isImageFile = (file.type && file.type.startsWith('image/')) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name || '');
+    if (!isImageFile) {
+        toast.error('Please select a valid image file (JPG, PNG, WebP, or GIF).');
+        e.target.value = '';
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        toast.error('Profile photo must be under 10 MB.');
+        e.target.value = '';
+        return;
+    }
+    setUploadingPhoto(true);
+    try {
+        const rawDataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read image'));
+            reader.readAsDataURL(file);
+        });
+
+        // Compress/resize image to max 400x400 JPEG so uploads are fast and never exceed storage limits
+        const compressedDataUrl = await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const maxDim = 400;
+                    let { width, height } = img;
+                    if (width > maxDim || height > maxDim) {
+                        if (width >= height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width || maxDim;
+                    canvas.height = height || maxDim;
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.85));
+                        return;
+                    }
+                } catch (_) { }
+                resolve(rawDataUrl);
+            };
+            img.onerror = () => resolve(rawDataUrl);
+            img.src = rawDataUrl;
+        });
+
+        const client = api || defaultApi;
+        const { data } = await client.put('/users/profile', { profileImage: compressedDataUrl });
+        if (typeof updateUser === 'function') {
+            updateUser({ ...(data || {}), profileImage: data?.profileImage || compressedDataUrl });
+        }
+        toast.success('Profile photo updated!');
+    } catch (err) {
+        toast.error(err?.response?.data?.message || 'Failed to upload profile photo.');
+    } finally {
+        setUploadingPhoto(false);
+        e.target.value = '';
+    }
+};
 const [isAddressesModalOpen, setIsAddressesModalOpen] = useState(false);
 const [isPaymentMethodsModalOpen, setIsPaymentMethodsModalOpen] = useState(false);
 const [recentlyViewed, setRecentlyViewed] = useState(() => {
@@ -131,14 +205,32 @@ const [recentlyViewed, setRecentlyViewed] = useState(() => {
     }
 });
 
-// Synchronize profile name fields if user object loads late
+// Sync profile & wallet fields when user object loads or refreshes from DB
 useEffect(() => {
     if (user) {
         if (user.name) setProfileName(user.name);
-        if (user.phoneNumber) setProfilePhone(user.phoneNumber);
-        if (user.address) setProfileAddress(user.address);
+        const resolvedPhone = user.phoneNumber || user.phone;
+        if (resolvedPhone !== undefined) setProfilePhone(resolvedPhone);
+        if (user.address !== undefined) setProfileAddress(user.address);
+        if (user.walletBalance !== undefined) setWalletBalance(Number(user.walletBalance) || 0);
+        if (Array.isArray(user.walletTransactions)) setWalletTransactions(user.walletTransactions);
     }
 }, [user]);
+
+useEffect(() => {
+    if (typeof refreshProfile === 'function') {
+        refreshProfile().then((fresh) => {
+            if (fresh) {
+                if (fresh.name) setProfileName(fresh.name);
+                const resolvedPhone = fresh.phoneNumber || fresh.phone;
+                if (resolvedPhone !== undefined) setProfilePhone(resolvedPhone);
+                if (fresh.address !== undefined) setProfileAddress(fresh.address);
+                if (fresh.walletBalance !== undefined) setWalletBalance(Number(fresh.walletBalance) || 0);
+                if (Array.isArray(fresh.walletTransactions)) setWalletTransactions(fresh.walletTransactions);
+            }
+        });
+    }
+}, []);
 
 // Synchronize location across dashboard and listen for updates
 useEffect(() => {
@@ -169,7 +261,28 @@ const locationFilteredRestaurants = useMemo(() => {
     return registeredRestaurants.filter(r => matchesRestaurantLocation(r, userLocation));
 }, [registeredRestaurants, userLocation]);
 
-// Handle detecting GPS location
+// Handle detecting GPS location for Saved Delivery Address modal
+const handleDetectModalAddress = async () => {
+    setIsDetectingLocation(true);
+    const loadingToast = toast.loading('Detecting high-accuracy GPS location...');
+    try {
+        const res = await detectUserLocation();
+        toast.dismiss(loadingToast);
+        const detectedAddr = res.fullAddress || res.formattedLocation;
+        if (res.success && detectedAddr) {
+            setProfileAddress(detectedAddr);
+            if (res.formattedLocation) setUserLocation(res.formattedLocation);
+            toast.success('Delivery address populated from GPS!');
+        } else {
+            toast.error('Could not resolve a readable delivery address. Please enter it manually.');
+        }
+    } catch (err) {
+        toast.dismiss(loadingToast);
+        toast.error(err?.message || 'Unable to detect GPS location. Please enter your address manually.');
+    } finally {
+        setIsDetectingLocation(false);
+    }
+};
 const handleDetectLocation = async () => {
     setIsDetectingLocation(true);
     const loadingToast = toast.loading('Detecting your GPS location...');
@@ -216,31 +329,9 @@ useEffect(() => {
     }, 8000);
 
     const fetchRegisteredRestaurants = async () => {
-        // Direct reliable fetch to live production cloud API first
-        try {
-            const directRes = await axios.get(`${PROD_API_URL}/restaurants`, { timeout: 8000 });
-            if (isMounted && Array.isArray(directRes.data) && directRes.data.length > 0) {
-                setRegisteredRestaurants(directRes.data);
-                try { sessionStorage.setItem('restosys_reg_rests_cache', JSON.stringify(directRes.data)); } catch { }
-                return;
-            }
-        } catch (failoverErr) {
-            console.warn('Direct production restaurants fetch notice:', failoverErr?.message || failoverErr);
-        }
-
-        // Same-origin rewrite fallback
-        try {
-            const sameOriginRes = await axios.get('/api/restaurants', { timeout: 8000 });
-            if (isMounted && Array.isArray(sameOriginRes.data) && sameOriginRes.data.length > 0) {
-                setRegisteredRestaurants(sameOriginRes.data);
-                try { sessionStorage.setItem('restosys_reg_rests_cache', JSON.stringify(sameOriginRes.data)); } catch { }
-                return;
-            }
-        } catch (_) { }
-
         try {
             const { data } = await client.get('/restaurants');
-            if (isMounted && Array.isArray(data) && data.length > 0) {
+            if (isMounted && Array.isArray(data)) {
                 setRegisteredRestaurants(data);
                 try { sessionStorage.setItem('restosys_reg_rests_cache', JSON.stringify(data)); } catch { }
             }
@@ -251,39 +342,9 @@ useEffect(() => {
 
     const fetchLiveMenu = async () => {
         setLoadingMenuItems(true);
-        // Direct reliable fetch from live production cloud API first
-        try {
-            const directRes = await axios.get(`${PROD_API_URL}/menu`, { timeout: 8000 });
-            if (isMounted && Array.isArray(directRes.data) && directRes.data.length > 0) {
-                setLiveMenuItems(directRes.data);
-                if (isMounted) setLoadingMenuItems(false);
-                try {
-                    sessionStorage.setItem('restosys_live_menu_cache', JSON.stringify(directRes.data));
-                    sessionStorage.setItem('foodnest_menu_cache', JSON.stringify(directRes.data));
-                } catch { }
-                return;
-            }
-        } catch (failoverErr) {
-            console.warn('Direct production menu fetch notice:', failoverErr?.message || failoverErr);
-        }
-
-        // Same-origin rewrite fallback
-        try {
-            const sameOriginRes = await axios.get('/api/menu', { timeout: 8000 });
-            if (isMounted && Array.isArray(sameOriginRes.data) && sameOriginRes.data.length > 0) {
-                setLiveMenuItems(sameOriginRes.data);
-                if (isMounted) setLoadingMenuItems(false);
-                try {
-                    sessionStorage.setItem('restosys_live_menu_cache', JSON.stringify(sameOriginRes.data));
-                    sessionStorage.setItem('foodnest_menu_cache', JSON.stringify(sameOriginRes.data));
-                } catch { }
-                return;
-            }
-        } catch (_) { }
-
         try {
             const { data } = await client.get('/menu');
-            if (isMounted && Array.isArray(data) && data.length > 0) {
+            if (isMounted && Array.isArray(data)) {
                 setLiveMenuItems(data);
                 try {
                     sessionStorage.setItem('restosys_live_menu_cache', JSON.stringify(data));
@@ -305,11 +366,12 @@ useEffect(() => {
         };
     }, [api]);
 
-    // Safety auto-retry if menu items or restaurants were initially empty
+    // Auto-retry against active database if initial fetch returned empty
     useEffect(() => {
         if (!loadingMenuItems && liveMenuItems.length === 0) {
+            const client = api || defaultApi;
             const timer = setTimeout(() => {
-                axios.get(`${PROD_API_URL}/menu`, { timeout: 8000 })
+                client.get('/menu', { timeout: 8000 })
                     .then(res => {
                         if (Array.isArray(res.data) && res.data.length > 0) setLiveMenuItems(res.data);
                     })
@@ -317,12 +379,13 @@ useEffect(() => {
             }, 1200);
             return () => clearTimeout(timer);
         }
-    }, [loadingMenuItems, liveMenuItems.length]);
+    }, [loadingMenuItems, liveMenuItems.length, api]);
 
     useEffect(() => {
         if (registeredRestaurants.length === 0) {
+            const client = api || defaultApi;
             const timer = setTimeout(() => {
-                axios.get(`${PROD_API_URL}/restaurants`, { timeout: 8000 })
+                client.get('/restaurants', { timeout: 8000 })
                     .then(res => {
                         if (Array.isArray(res.data) && res.data.length > 0) setRegisteredRestaurants(res.data);
                     })
@@ -330,7 +393,7 @@ useEffect(() => {
             }, 1200);
             return () => clearTimeout(timer);
         }
-    }, [registeredRestaurants.length]);
+    }, [registeredRestaurants.length, api]);
 
 // Safe short ID helper
 const getShortId = (id) => {
@@ -401,6 +464,13 @@ const getShortId = (id) => {
 
 useEffect(() => {
     if (api) {
+        api.get('/users/profile')
+            .then((res) => {
+                if (res?.data && typeof updateUser === 'function') {
+                    updateUser(res.data);
+                }
+            })
+            .catch(() => { });
         fetchOrders();
         fetchLiveOffers();
         fetchMyInquiries();
@@ -417,20 +487,31 @@ useEffect(() => {
 useEffect(() => {
     let isUnmounted = false;
     let reconnectTimer;
+    let connectTimer;
     let ws = null;
 
     const cleanupWS = () => {
         clearTimeout(reconnectTimer);
+        clearTimeout(connectTimer);
         if (ws) {
-            ws.onopen = null;
             ws.onmessage = null;
             ws.onerror = null;
             ws.onclose = null;
-            try {
-                if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+            if (ws.readyState === WebSocket.OPEN) {
+                ws.onopen = null;
+                try {
                     ws.close(1000, 'Normal closure');
-                }
-            } catch (_) { }
+                } catch (_) { }
+            } else if (ws.readyState === WebSocket.CONNECTING) {
+                const pendingWs = ws;
+                pendingWs.onopen = () => {
+                    try {
+                        pendingWs.close(1000, 'Normal closure');
+                    } catch (_) { }
+                };
+            } else {
+                ws.onopen = null;
+            }
             ws = null;
         }
     };
@@ -478,7 +559,7 @@ useEffect(() => {
         } catch (_) { }
     };
 
-    connectWS();
+    connectTimer = setTimeout(connectWS, 60);
 
     // Gracefully close WebSocket before page enters Back-Forward Cache (bfcache)
     const handlePageHide = () => {
@@ -489,7 +570,7 @@ useEffect(() => {
     const handlePageShow = (e) => {
         if (e.persisted || !ws || ws.readyState === WebSocket.CLOSED) {
             fetchOrders();
-            connectWS();
+            connectTimer = setTimeout(connectWS, 60);
         }
     };
 
@@ -498,7 +579,7 @@ useEffect(() => {
         if (document.visibilityState === 'visible') {
             if (!ws || ws.readyState === WebSocket.CLOSED) {
                 fetchOrders();
-                connectWS();
+                connectTimer = setTimeout(connectWS, 60);
             }
         } else {
             cleanupWS();
@@ -674,24 +755,56 @@ const handleDeleteCustomerReview = async (id) => {
 // Update Profile Settings
 const handleUpdateProfile = async (e) => {
     e.preventDefault();
-    if (!profileName.trim()) {
+    const trimmedName = profileName.trim();
+    if (!trimmedName) {
         toast.error("Name cannot be empty");
         return;
     }
+    if (/\d/.test(trimmedName) || !/^(?=.*\p{L})[\p{L}\s.'-]+$/u.test(trimmedName)) {
+        toast.error("Please enter a valid alphabetic name without numbers");
+        return;
+    }
+    const cleanPhone = String(profilePhone || '').replace(/\D/g, '');
+    if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+        toast.error("Please enter a valid 10-digit Indian mobile number starting with 6-9");
+        return;
+    }
+    if (newPassword && newPassword !== confirmNewPassword) {
+        toast.error("Passwords do not match");
+        return;
+    }
+    if (newPassword && !isStrongPassword(newPassword)) {
+        toast.error("New password must be at least 8 characters and include uppercase, lowercase, number, and special character");
+        return;
+    }
     try {
-        await api.put('/users/profile', {
-            name: profileName,
-            phoneNumber: profilePhone,
-            address: profileAddress,
+        const { data } = await api.put('/users/profile', {
+            name: trimmedName,
+            phoneNumber: cleanPhone,
+            address: profileAddress.trim(),
+            location: profileAddress.trim(),
             password: newPassword || undefined
         });
-        toast.success("Profile updated successfully!");
+        if (!data || !data._id) {
+            throw new Error('Server did not confirm profile update');
+        }
+        if (typeof updateUser === 'function') {
+            updateUser(data);
+        }
+        setProfileName(data.name || trimmedName);
+        setProfilePhone(data.phoneNumber ?? cleanPhone);
+        setProfileAddress(data.address ?? profileAddress.trim());
+        if (data.address) {
+            saveUserLocation(data.address);
+        }
+        toast.success("Profile updated and saved!");
         setCurrentPassword('');
         setNewPassword('');
+        setConfirmNewPassword('');
         setIsEditProfileOpen(false);
     } catch (error) {
         console.error("Profile update failed", error);
-        toast.error("Failed to update profile details");
+        toast.error(error?.response?.data?.message || error?.message || "Failed to update profile details");
     }
 };
 
@@ -756,7 +869,7 @@ const activeTabObj = CUSTOMER_DASHBOARD_TABS.find(t => t.id === activeTab) || CU
 const ActiveTabIcon = activeTabObj?.icon || LayoutGrid;
 
 return (
-    <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-1 sm:pt-4 pb-0 flex flex-col text-slate-800">
+    <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 pt-1 sm:pt-4 pb-0 flex flex-col text-slate-800">
         {/* Dashboard Navigation Bar - All Tabs Directly Visible & Stationary (No Overlapping, No Sliding, No Jitter) */}
         <div className="shrink-0 mb-3 z-30 isolate">
             <div className="bg-white dark:bg-[#0f172a] rounded-2xl p-1.5 sm:p-2 border border-slate-200/90 dark:border-slate-800 shadow-xs transition-colors duration-150">
@@ -1678,24 +1791,24 @@ return (
 
                                                                                                     {/* Compact Delivery Pickup & Destination Route Details Card */}
                                                                                                     {order.orderType === 'Delivery' && (
-                                                                                                        <div className="bg-slate-900 text-white p-3 rounded-xl space-y-2.5 border border-slate-800 shadow-sm">
+                                                                                                        <div className="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white p-3.5 rounded-xl space-y-2.5 border border-slate-200 dark:border-slate-800 shadow-2xs">
                                                                                                             {/* Pickup & Delivery Addresses */}
-                                                                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] border-b border-slate-800 pb-2">
-                                                                                                                <div className="flex items-start gap-2 bg-slate-800/60 p-2 rounded-lg border border-slate-700">
-                                                                                                                    <Store size={14} className="text-amber-400 shrink-0 mt-0.5" />
+                                                                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                                                                                                                <div className="flex items-start gap-2 bg-white dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                                                                                                                    <Store size={14} className="text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
                                                                                                                     <div className="min-w-0">
-                                                                                                                        <span className="text-[9px] font-black text-amber-400 uppercase tracking-wider block">Pickup</span>
-                                                                                                                        <p className="font-bold text-white truncate">
+                                                                                                                        <span className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider block">Pickup</span>
+                                                                                                                        <p className="font-bold text-slate-900 dark:text-white truncate">
                                                                                                                             {order.restaurantId?.name || 'Restaurant'}
                                                                                                                         </p>
                                                                                                                     </div>
                                                                                                                 </div>
 
-                                                                                                                <div className="flex items-start gap-2 bg-slate-800/60 p-2 rounded-lg border border-slate-700">
-                                                                                                                    <MapPin size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                                                                                                                <div className="flex items-start gap-2 bg-white dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                                                                                                                    <MapPin size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                                                                                                                     <div className="min-w-0">
-                                                                                                                        <span className="text-[9px] font-black text-emerald-400 uppercase tracking-wider block">Drop-off</span>
-                                                                                                                        <p className="font-bold text-white truncate">
+                                                                                                                        <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Drop-off</span>
+                                                                                                                        <p className="font-bold text-slate-900 dark:text-white truncate">
                                                                                                                             {typeof order.shippingAddress === 'object'
                                                                                                                                 ? (order.shippingAddress?.address || 'Customer Home Location')
                                                                                                                                 : (order.shippingAddress || 'Customer Home Location')}
@@ -1707,12 +1820,12 @@ return (
                                                                                                             {/* Delivery Partner Executive Details */}
                                                                                                             <div className="flex justify-between items-center flex-wrap gap-2">
                                                                                                                 <div className="flex items-center gap-2.5">
-                                                                                                                    <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
+                                                                                                                    <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                                                                                                                         <Bike size={16} />
                                                                                                                     </div>
                                                                                                                     <div>
-                                                                                                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">Rider</span>
-                                                                                                                        <p className="font-bold text-white text-xs">
+                                                                                                                        <span className="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Rider</span>
+                                                                                                                        <p className="font-bold text-slate-900 dark:text-white text-xs">
                                                                                                                             {(order.deliveryPartner && typeof order.deliveryPartner === 'object') ? (order.deliveryPartner.name || 'Assigned Executive') : (order.deliveryPartner ? 'Assigned Executive' : 'Assigning nearest rider...')}
                                                                                                                         </p>
                                                                                                                     </div>
@@ -1721,7 +1834,7 @@ return (
                                                                                                                 {order.deliveryPartner && typeof order.deliveryPartner === 'object' && order.deliveryPartner.phoneNumber && (
                                                                                                                     <a
                                                                                                                         href={`tel:${order.deliveryPartner.phoneNumber}`}
-                                                                                                                        className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-[11px] rounded-lg flex items-center gap-1 transition-all"
+                                                                                                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-lg flex items-center gap-1 transition-all shadow-2xs"
                                                                                                                     >
                                                                                                                         <Phone size={12} /> Call Rider
                                                                                                                     </a>
@@ -1730,16 +1843,16 @@ return (
 
                                                                                                             {/* Live Rider Support Updates Banner */}
                                                                                                             {Array.isArray(order.supportMessages) && order.supportMessages.length > 0 && (
-                                                                                                                <div className="bg-purple-950/40 border border-purple-500/30 p-3.5 rounded-xl space-y-2 animate-in fade-in">
-                                                                                                                    <div className="flex items-center gap-2 text-purple-400 font-black text-xs uppercase tracking-wider">
-                                                                                                                        <MessageSquare size={14} className="text-purple-400 animate-pulse" />
+                                                                                                                <div className="bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 p-3.5 rounded-xl space-y-2 animate-in fade-in">
+                                                                                                                    <div className="flex items-center gap-2 text-purple-700 dark:text-purple-400 font-black text-xs uppercase tracking-wider">
+                                                                                                                        <MessageSquare size={14} className="text-purple-600 dark:text-purple-400 animate-pulse" />
                                                                                                                         <span>Rider Live Updates</span>
                                                                                                                     </div>
-                                                                                                                    <div className="space-y-1.5 pl-5 border-l-2 border-purple-500/40">
+                                                                                                                    <div className="space-y-1.5 pl-5 border-l-2 border-purple-300 dark:border-purple-500/40">
                                                                                                                         {order.supportMessages.map((msg, mIdx) => (
                                                                                                                             <div key={mIdx} className="text-xs">
-                                                                                                                                <p className="font-bold text-white">{msg.message}</p>
-                                                                                                                                <span className="text-[9px] text-purple-300 font-mono">
+                                                                                                                                <p className="font-bold text-slate-900 dark:text-white">{msg.message}</p>
+                                                                                                                                <span className="text-[9px] text-purple-600 dark:text-purple-300 font-mono">
                                                                                                                                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                                                                                                 </span>
                                                                                                                             </div>
@@ -1749,12 +1862,12 @@ return (
                                                                                                             )}
 
                                                                                                             {/* Mini Zomato-Style Live Route Tracking Progress */}
-                                                                                                            <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
-                                                                                                                <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-400">
-                                                                                                                    <span className="flex items-center gap-1 text-emerald-400">
-                                                                                                                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live Route Progress (Zomato Style)
+                                                                                                            <div className="bg-white dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                                                                                                                <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-500 dark:text-slate-400">
+                                                                                                                    <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                                                                                                                        <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping"></span> Live Route Progress (Zomato Style)
                                                                                                                     </span>
-                                                                                                                    <span className="text-white font-mono uppercase">
+                                                                                                                    <span className="text-slate-900 dark:text-white font-mono uppercase">
                                                                                                                         {(order.status === 'Delivered' || order.status === 'Completed' || order.deliveryStatus === 'Delivered') ? 'Delivered' :
                                                                                                                             (order.status === 'Out for Delivery' || order.deliveryStatus === 'On the Way' || order.deliveryStatus === 'Picked Up') ? 'Out for Delivery' :
                                                                                                                                 (order.status === 'Preparing' || order.status === 'Ready') ? 'Kitchen Preparing' :
@@ -1762,7 +1875,7 @@ return (
                                                                                                                     </span>
                                                                                                                 </div>
 
-                                                                                                                <div className="relative h-2 bg-slate-800 rounded-full overflow-hidden">
+                                                                                                                <div className="relative h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                                                                                                                     <div
                                                                                                                         className="absolute h-full bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-500 rounded-full transition-all duration-1000"
                                                                                                                         style={{
@@ -2362,29 +2475,51 @@ return (
                                                                                     <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-xs border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                                                                         <div className="flex items-center gap-4 min-w-0">
                                                                                             <div className="relative shrink-0">
-                                                                                                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-950 text-white flex items-center justify-center font-black text-2xl sm:text-3xl ring-3 ring-amber-400 shadow-md">
-                                                                                                    <span>{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
+                                                                                                <div
+                                                                                                    onClick={() => !uploadingPhoto && profilePhotoInputRef.current?.click()}
+                                                                                                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-950 text-white flex items-center justify-center font-black text-2xl sm:text-3xl ring-3 ring-amber-400 shadow-md overflow-hidden cursor-pointer"
+                                                                                                    title="Click to upload profile photo"
+                                                                                                >
+                                                                                                    {user?.profileImage ? (
+                                                                                                        <img src={user.profileImage} alt={user?.name || 'Profile'} className="w-full h-full object-cover" />
+                                                                                                    ) : (
+                                                                                                        <span>{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
+                                                                                                    )}
                                                                                                 </div>
+                                                                                                <input
+                                                                                                    ref={profilePhotoInputRef}
+                                                                                                    type="file"
+                                                                                                    accept="image/*"
+                                                                                                    onChange={handleProfilePhotoChange}
+                                                                                                    className="hidden"
+                                                                                                />
                                                                                                 <button
                                                                                                     type="button"
-                                                                                                    onClick={() => setIsEditProfileOpen(true)}
-                                                                                                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center border-2 border-white shadow-xs cursor-pointer transition-colors"
-                                                                                                    title="Edit Profile"
+                                                                                                    disabled={uploadingPhoto}
+                                                                                                    onClick={() => profilePhotoInputRef.current?.click()}
+                                                                                                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center border-2 border-white shadow-xs cursor-pointer transition-colors disabled:opacity-60"
+                                                                                                    title="Change Photo"
+                                                                                                    aria-label="Change Photo"
                                                                                                 >
                                                                                                     <Camera size={13} strokeWidth={2.5} />
                                                                                                 </button>
                                                                                             </div>
                                                                                             <div className="min-w-0 text-left">
-                                                                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200/80 text-[#FF5A1F] text-[10px] font-extrabold mb-1">
-                                                                                                    <Sparkles size={11} className="text-amber-500" />
-                                                                                                    <span>{tierName}</span>
-                                                                                                </div>
                                                                                                 <h2 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
                                                                                                     {user?.name || profileName || 'Customer'}
                                                                                                 </h2>
                                                                                                 <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                                                                                                     {user?.email || 'customer@example.com'}
                                                                                                 </p>
+                                                                                                <button
+                                                                                                    type="button"
+                                                                                                    disabled={uploadingPhoto}
+                                                                                                    onClick={() => profilePhotoInputRef.current?.click()}
+                                                                                                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5A1F] hover:text-[#e04810] cursor-pointer disabled:opacity-60"
+                                                                                                >
+                                                                                                    <Camera size={12} />
+                                                                                                    <span>{uploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
+                                                                                                </button>
                                                                                             </div>
                                                                                         </div>
 
@@ -2583,7 +2718,7 @@ return (
                                                                                                             <Phone size={12} className="text-slate-400" /> Mobile Number
                                                                                                         </span>
                                                                                                         <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                                                                                                            {profilePhone || user?.phoneNumber || 'No phone number added'}
+                                                                                                            {profilePhone || user?.phoneNumber || user?.phone || 'No phone number added'}
                                                                                                         </p>
                                                                                                     </div>
 
@@ -2691,8 +2826,8 @@ return (
 
                                                                                                 <div className="border-t border-slate-100 pt-5 space-y-4">
                                                                                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Security Update (Optional)</p>
-                                                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                                                                        <div className="space-y-1 min-w-0 pr-1.5 flex-1">
+                                                                                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                                                                        <div className="space-y-1 min-w-0 flex-1">
                                                                                                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Password</label>
                                                                                                             <div className="relative">
                                                                                                                 <span className="absolute left-3.5 top-3 text-slate-400"><Lock size={14} /></span>
@@ -2705,7 +2840,7 @@ return (
                                                                                                                 />
                                                                                                             </div>
                                                                                                         </div>
-                                                                                                        <div className="space-y-1 min-w-0 pr-1.5 flex-1">
+                                                                                                        <div className="space-y-1 min-w-0 flex-1">
                                                                                                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">New Password</label>
                                                                                                             <div className="relative">
                                                                                                                 <span className="absolute left-3.5 top-3 text-slate-400"><Lock size={14} /></span>
@@ -2713,10 +2848,39 @@ return (
                                                                                                                     type="password"
                                                                                                                     value={newPassword}
                                                                                                                     onChange={(e) => setNewPassword(e.target.value)}
-                                                                                                                    placeholder="Minimum 6 characters"
+                                                                                                                    placeholder="Minimum 8 characters"
                                                                                                                     className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:bg-white focus:outline-none focus:border-[#FF5A1F]"
                                                                                                                 />
                                                                                                             </div>
+                                                                                                            <PasswordStrengthMeter password={newPassword} className="mt-2" />
+                                                                                                        </div>
+                                                                                                        <div className="space-y-1 min-w-0 flex-1">
+                                                                                                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Confirm Password</label>
+                                                                                                            <div className="relative">
+                                                                                                                <span className="absolute left-3.5 top-3 text-slate-400"><Lock size={14} /></span>
+                                                                                                                <input
+                                                                                                                    type={showConfirmNewPassword ? 'text' : 'password'}
+                                                                                                                    value={confirmNewPassword}
+                                                                                                                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                                                                                                                    placeholder="Re-enter new password"
+                                                                                                                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-9 py-2.5 text-xs focus:bg-white focus:outline-none ${
+                                                                                                                        confirmNewPassword && newPassword !== confirmNewPassword
+                                                                                                                            ? 'border-red-400 focus:border-red-500'
+                                                                                                                            : 'border-slate-200 focus:border-[#FF5A1F]'
+                                                                                                                    }`}
+                                                                                                                />
+                                                                                                                <button
+                                                                                                                    type="button"
+                                                                                                                    onClick={() => setShowConfirmNewPassword(prev => !prev)}
+                                                                                                                    aria-label={showConfirmNewPassword ? 'Hide password' : 'Show password'}
+                                                                                                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                                                                                                >
+                                                                                                                    {showConfirmNewPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                                                                                                </button>
+                                                                                                            </div>
+                                                                                                            {confirmNewPassword && newPassword !== confirmNewPassword && (
+                                                                                                                <p className="text-[11px] text-red-500 font-semibold mt-1">Passwords do not match</p>
+                                                                                                            )}
                                                                                                         </div>
                                                                                                     </div>
                                                                                                 </div>
@@ -2731,7 +2895,8 @@ return (
                                                                                                     </button>
                                                                                                     <button
                                                                                                         type="submit"
-                                                                                                        className="px-6 py-2.5 bg-[#FF5A1F] hover:bg-orange-600 text-white font-extrabold text-xs rounded-xl shadow-md shadow-[#FF5A1F]/20 transition-colors cursor-pointer"
+                                                                                                        disabled={Boolean(newPassword && newPassword !== confirmNewPassword)}
+                                                                                                        className="px-6 py-2.5 bg-[#FF5A1F] hover:bg-orange-600 text-white font-extrabold text-xs rounded-xl shadow-md shadow-[#FF5A1F]/20 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                                                                     >
                                                                                                         Save Profile Changes
                                                                                                     </button>
@@ -2817,27 +2982,22 @@ return (
                                                                                     Cancel
                                                                                 </button>
                                                                                 <button
-                                                                                    onClick={() => {
+                                                                                    onClick={async () => {
                                                                                         const val = parseFloat(addFundsAmount);
                                                                                         if (val > 0) {
-                                                                                            setWalletBalance(prev => prev + val);
-                                                                                            const newTx = {
-                                                                                                id: `tx-${Date.now()}`,
-                                                                                                description: 'Wallet Deposit (UPI transaction)',
-                                                                                                date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-                                                                                                ref: `WLT-${Math.floor(100 + Math.random() * 900)}`,
-                                                                                                amount: val,
-                                                                                                type: 'credit'
-                                                                                            };
-                                                                                            const updatedTx = [newTx, ...walletTransactions];
-                                                                                            setWalletTransactions(updatedTx);
                                                                                             try {
-                                                                                                localStorage.setItem('customerWalletTransactions', JSON.stringify(updatedTx));
-                                                                                            } catch (e) {
-                                                                                                console.error(e);
+                                                                                                const client = api || defaultApi;
+                                                                                                const { data } = await client.post('/users/wallet/deposit', { amount: val });
+                                                                                                setWalletBalance(Number(data.walletBalance || 0));
+                                                                                                setWalletTransactions(Array.isArray(data.walletTransactions) ? data.walletTransactions : []);
+                                                                                                if (typeof updateUser === 'function') {
+                                                                                                    updateUser({ walletBalance: data.walletBalance, walletTransactions: data.walletTransactions });
+                                                                                                }
+                                                                                                toast.success(`₹${val.toFixed(2)} added to your wallet!`);
+                                                                                                setIsAddFundsOpen(false);
+                                                                                            } catch (err) {
+                                                                                                toast.error(err?.response?.data?.message || 'Failed to deposit funds to wallet');
                                                                                             }
-                                                                                            toast.success(`₹${val.toFixed(2)} added to your wallet!`);
-                                                                                            setIsAddFundsOpen(false);
                                                                                         } else {
                                                                                             toast.error("Please enter a valid positive amount");
                                                                                         }
@@ -2899,12 +3059,12 @@ return (
                                                                                 <div className="flex items-center justify-between pt-1">
                                                                                     <button
                                                                                         type="button"
-                                                                                        onClick={handleDetectLocation}
+                                                                                        onClick={handleDetectModalAddress}
                                                                                         disabled={isDetectingLocation}
-                                                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5A1F] hover:underline cursor-pointer"
+                                                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5A1F] hover:underline cursor-pointer disabled:opacity-50"
                                                                                     >
                                                                                         <Navigation size={13} />
-                                                                                        <span>Use Current GPS Location</span>
+                                                                                        <span>{isDetectingLocation ? 'Detecting GPS...' : 'Use Current GPS Location'}</span>
                                                                                     </button>
                                                                                 </div>
                                                                             </div>

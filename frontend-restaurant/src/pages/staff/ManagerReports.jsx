@@ -106,8 +106,12 @@ const ManagerReports = () => {
                             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Start Date</label>
                             <input 
                                 type="date" 
+                                max={new Date().toLocaleDateString('en-CA')}
                                 value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
+                                onChange={(e) => {
+                                    const maxToday = new Date().toLocaleDateString('en-CA');
+                                    setStartDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                }}
                                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-green-500"
                             />
                         </div>
@@ -115,8 +119,12 @@ const ManagerReports = () => {
                             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">End Date</label>
                             <input 
                                 type="date" 
+                                max={new Date().toLocaleDateString('en-CA')}
                                 value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
+                                onChange={(e) => {
+                                    const maxToday = new Date().toLocaleDateString('en-CA');
+                                    setEndDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                }}
                                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-green-500"
                             />
                         </div>

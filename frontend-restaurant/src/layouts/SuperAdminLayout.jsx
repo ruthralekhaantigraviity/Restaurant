@@ -12,6 +12,9 @@ const SuperAdminLayout = () => {
     const { logout, user, api } = useAuth();
     const location = useLocation();
     const [isOpen, setIsOpen] = useState(false);
+    const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(() => {
+        try { return localStorage.getItem('superadmin_sidebar_collapsed') === 'true'; } catch { return false; }
+    });
     const [notifications, setNotifications] = useState([]);
     const [showDropdown, setShowDropdown] = useState(false);
     const [activeNotification, setActiveNotification] = useState(null);
@@ -84,6 +87,15 @@ const SuperAdminLayout = () => {
         }
     };
 
+    const handleMarkAllAsRead = async () => {
+        try {
+            await api.put('/super-admin/notifications/read-all');
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        } catch (error) {
+            console.error("Failed to mark all as read", error);
+        }
+    };
+
     const unreadCount = notifications.filter(n => !n.read).length;
 
     const getNavigation = () => {
@@ -132,10 +144,11 @@ const SuperAdminLayout = () => {
             
             {/* ── Sidebar ─────────────────────────────────────────── */}
             <aside className={`
+                ${isDesktopCollapsed ? 'md:w-0 md:overflow-hidden md:border-r-0' : 'md:w-64'}
                 w-64 shrink-0 bg-slate-900 text-white flex flex-col
                 fixed inset-y-0 left-0 z-40
                 md:relative md:translate-x-0
-                transition-transform duration-300 ease-in-out
+                transition-all duration-300 ease-in-out
                 ${isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}
             `}>
                 {/* Sidebar Header */}
@@ -212,9 +225,20 @@ const SuperAdminLayout = () => {
                     {/* Left: Hamburger + Page Title */}
                     <div className="flex items-center gap-3 min-w-0">
                         <button 
-                            onClick={() => setIsOpen(!isOpen)} 
-                            className="md:hidden p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors shrink-0 cursor-pointer"
+                            onClick={() => {
+                                if (window.innerWidth < 768) {
+                                    setIsOpen(!isOpen);
+                                } else {
+                                    setIsDesktopCollapsed(prev => {
+                                        const next = !prev;
+                                        try { localStorage.setItem('superadmin_sidebar_collapsed', String(next)); } catch (_) {}
+                                        return next;
+                                    });
+                                }
+                            }} 
+                            className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors shrink-0 cursor-pointer"
                             aria-label="Toggle menu"
+                            title="Toggle Sidebar"
                         >
                             <Menu size={22} />
                         </button>
@@ -267,12 +291,23 @@ const SuperAdminLayout = () => {
                                     className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
                                     style={{ maxWidth: 'calc(100vw - 2rem)' }}
                                 >
-                                    <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
-                                        <h3 className="font-bold text-slate-900 dark:text-white text-sm">System Notifications</h3>
+                                    <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60">
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="font-bold text-slate-900 dark:text-white text-sm">System Notifications</h3>
+                                            {unreadCount > 0 && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
+                                                    {unreadCount} New
+                                                </span>
+                                            )}
+                                        </div>
                                         {unreadCount > 0 && (
-                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
-                                                {unreadCount} New
-                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={handleMarkAllAsRead}
+                                                className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+                                            >
+                                                Mark all as read
+                                            </button>
                                         )}
                                     </div>
                                     <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">

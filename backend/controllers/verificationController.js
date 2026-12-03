@@ -7,6 +7,8 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import mongoose from 'mongoose';
+import { invalidateSubscriptionCache } from '../middleware/subscriptionMiddleware.js';
+import { invalidateAuthCache } from '../middleware/authMiddleware.js';
 
 const uploadDir = process.env.VERCEL ? '/tmp/uploads/verification' : 'uploads/verification';
 try {
@@ -99,55 +101,69 @@ export const submitVerification = async (req, res) => {
         const files = req.files || {};
         const { addressText, fssaiExpiryDate } = req.body;
 
-        // Check mandatory fields across existing documents + newly uploaded files
-        const mandatoryFields = ['fssai', 'businessRegistration', 'panCard', 'aadhaarCard', 'addressProof', 'bankProof'];
-        const existingDocs = verification?.documents || {};
-        const missing = [];
-        mandatoryFields.forEach(field => {
-            const hasNewFile = files[field] && files[field].length > 0;
-            const hasExistingFile = existingDocs[field] && (existingDocs[field].filePath || (field === 'addressProof' && (existingDocs[field].addressText || addressText)));
-            if (!hasNewFile && !hasExistingFile) {
-                missing.push(field);
-            }
-        });
-
-        if (missing.length > 0) {
-            return res.status(400).json({
-                message: `Missing required mandatory documents: ${missing.join(', ')}`
-            });
-        }
-
         // Validate FSSAI expiry date if FSSAI is being newly uploaded or expiry date is provided
-        if (files.fssai) {
-            if (!fssaiExpiryDate) {
-                return res.status(400).json({ message: 'FSSAI expiry date is required when uploading FSSAI license' });
-            }
+        if (files.fssai && files.fssai.length > 0 && fssaiExpiryDate && String(fssaiExpiryDate).trim()) {
             const expiry = new Date(fssaiExpiryDate);
             if (isNaN(expiry.getTime()) || expiry < new Date()) {
                 return res.status(400).json({ message: 'FSSAI License expiry date must be a valid future date' });
             }
-        } else if (fssaiExpiryDate && fssaiExpiryDate.trim()) {
+        } else if (fssaiExpiryDate && String(fssaiExpiryDate).trim()) {
             const expiry = new Date(fssaiExpiryDate);
             if (isNaN(expiry.getTime()) || expiry < new Date()) {
                 return res.status(400).json({ message: 'FSSAI License expiry date must be a valid future date' });
             }
         }
 
-        // Build document updates
-        const documents = verification ? { ...verification.documents } : {};
+        // Build document updates cleanly as plain objects (never spread Mongoose subdocs)
+        const existingPlainDocs = verification?.documents?.toObject
+            ? verification.documents.toObject()
+            : (verification?.documents ? JSON.parse(JSON.stringify(verification.documents)) : {});
+        const documents = {};
+        const allowedDocKeys = ['fssai', 'businessRegistration', 'panCard', 'aadhaarCard', 'addressProof', 'bankProof', 'logo', 'images', 'menuPdf'];
+        for (const k of allowedDocKeys) {
+            const v = existingPlainDocs[k];
+            if (v !== undefined && v !== null) {
+                if (k === 'images') {
+                    if (Array.isArray(v)) {
+                        documents.images = v.filter(item => item && item.filePath).map(item => ({ filePath: String(item.filePath) }));
+                    }
+                } else if (typeof v === 'object') {
+                    const cleanObj = {};
+                    if (v.filePath !== undefined) cleanObj.filePath = String(v.filePath || '');
+                    if (v.status !== undefined) cleanObj.status = ['Pending', 'Approved', 'Rejected'].includes(v.status) ? v.status : 'Pending';
+                    if (v.rejectReason !== undefined) cleanObj.rejectReason = String(v.rejectReason || '');
+                    if (v.addressText !== undefined) cleanObj.addressText = String(v.addressText || '');
+                    if (v.expiryDate) {
+                        const d = new Date(v.expiryDate);
+                        if (!isNaN(d.getTime())) cleanObj.expiryDate = d;
+                    }
+                    documents[k] = cleanObj;
+                }
+            }
+        }
 
         // Helper to update field
         const updateDocField = (field, expiry = null) => {
-            if (files[field]) {
+            if (files[field] && files[field].length > 0) {
+                const parsedExpiry = expiry && String(expiry).trim() ? new Date(expiry) : null;
                 documents[field] = {
                     filePath: getFileUrl(files[field][0]),
                     status: 'Pending',
                     rejectReason: '',
-                    ...(expiry && { expiryDate: new Date(expiry) })
+                    ...(parsedExpiry && !isNaN(parsedExpiry.getTime()) ? { expiryDate: parsedExpiry } : {})
                 };
-            } else if (verification && verification.documents[field]) {
-                if (expiry && fssaiExpiryDate) {
-                    documents[field].expiryDate = new Date(fssaiExpiryDate);
+            } else if (documents[field]) {
+                documents[field] = {
+                    ...documents[field],
+                    filePath: documents[field].filePath || '',
+                    status: documents[field].status || 'Pending',
+                    rejectReason: documents[field].rejectReason || ''
+                };
+                if (expiry && String(expiry).trim()) {
+                    const parsedExpiry = new Date(expiry);
+                    if (!isNaN(parsedExpiry.getTime())) {
+                        documents[field].expiryDate = parsedExpiry;
+                    }
                 }
             }
         };
@@ -692,6 +708,8 @@ export const reviewVerification = async (req, res) => {
 
         await verification.save();
         await restaurant.save();
+        invalidateSubscriptionCache(restaurant._id);
+        invalidateAuthCache(restaurant._id);
 
         res.json({ verification, restaurant });
     } catch (error) {

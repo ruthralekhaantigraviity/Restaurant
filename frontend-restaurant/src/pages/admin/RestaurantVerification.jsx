@@ -150,14 +150,10 @@ const RestaurantVerification = () => {
         ];
 
         const existingDocs = verification?.documents || {};
-        const missingMandatory = mandatory.filter(({ key }) => {
-            const hasLocalFile = !!files[key];
-            const hasExisting = !!existingDocs[key]?.filePath || (key === 'addressProof' && !!(existingDocs[key]?.addressText || addressText.trim()));
-            return !hasLocalFile && !hasExisting;
-        });
-
-        if (missingMandatory.length > 0) {
-            toast.error(`Please upload mandatory document(s): ${missingMandatory.map(m => m.label).join(', ')}`);
+        const hasAnyNewFile = Object.values(files).some(Boolean) || optionalImages.length > 0;
+        const hasAnyExistingDoc = mandatory.some(({ key }) => !!existingDocs[key]?.filePath);
+        if (!hasAnyNewFile && !hasAnyExistingDoc && !addressText.trim()) {
+            toast.error('Please upload at least one verification document or enter your business address.');
             return;
         }
 

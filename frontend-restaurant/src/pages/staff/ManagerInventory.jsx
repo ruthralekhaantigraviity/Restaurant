@@ -218,13 +218,15 @@ const ManagerInventory = () => {
                                 {filteredInventory.map((item, i) => (
                                     <tr key={i} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                                         <td className="px-6 py-4 font-bold text-gray-900 dark:text-white text-sm">{item.itemName}</td>
-                                        <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400">{item.category}</td>
-                                        <td className={`px-6 py-4 font-extrabold text-sm ${item.status === 'Critical' ? 'text-red-600 dark:text-red-400' : item.status === 'Low Stock' ? 'text-orange-600 dark:text-orange-400' : 'text-gray-900 dark:text-white'}`}>
+                                        <td className="px-6 py-4">
+                                            <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300">{item.category}</span>
+                                        </td>
+                                        <td className={`px-6 py-4 font-extrabold text-sm whitespace-nowrap ${item.status === 'Critical' ? 'text-red-600 dark:text-red-400' : item.status === 'Low Stock' ? 'text-orange-600 dark:text-orange-400' : 'text-gray-900 dark:text-white'}`}>
                                             {item.stockStr}
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400">{item.minStr}</td>
+                                        <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400 whitespace-nowrap">{item.minStr}</td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                            <span className={`inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                                 item.status === 'In Stock' ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400' :
                                                 item.status === 'Critical' ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400' :
                                                 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400'

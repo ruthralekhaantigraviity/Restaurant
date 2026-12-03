@@ -2,7 +2,7 @@ import express from 'express';
 import { 
     getStats, getRestaurants, updateSubscription, deleteRestaurant, 
     updateRestaurantVisibilityStatus, restoreRestaurant,
-    getSuperAdminNotifications, markSuperAdminNotificationAsRead, 
+    getSuperAdminNotifications, markSuperAdminNotificationAsRead, markAllSuperAdminNotificationsAsRead, 
     getPlans, createPlan, updatePlan, deletePlan, getTickets, 
     updateTicket, deleteTicket, updateApprovalStatus, getAllUsers, updateUserStatus, deleteUser,
     broadcastNotification, deleteSuperAdminNotification,
@@ -34,6 +34,7 @@ router.route('/verifications/:id').delete(deleteVerification);
 router.route('/notifications').get(getSuperAdminNotifications);
 router.route('/notifications/broadcast').post(broadcastNotification);
 router.route('/notifications/:id').delete(deleteSuperAdminNotification);
+router.route('/notifications/read-all').put(markAllSuperAdminNotificationsAsRead);
 router.route('/notifications/:id/read').put(markSuperAdminNotificationAsRead);
 
 router.route('/users')

@@ -198,9 +198,27 @@ const ReservationManagement = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        const trimmedGuest = String(formData.guestName || '').trim();
+        if (!trimmedGuest || trimmedGuest.length > 20) {
+            toast.error('Guest name must be between 1 and 20 characters.');
+            return;
+        }
         if (!/^[6-9]\d{9}$/.test(formData.guestPhone)) {
             toast.error('Please enter a valid 10-digit phone number starting with 6, 7, 8, or 9.');
             return;
+        }
+        const todayLocal = new Date().toLocaleDateString('en-CA');
+        if (formData.date < todayLocal) {
+            toast.error('Reservation date cannot be in the past.');
+            return;
+        }
+        if (formData.date === todayLocal && formData.checkInTime) {
+            const now = new Date();
+            const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            if (formData.checkInTime < currentHHMM) {
+                toast.error('Cannot book a past check-in time for today.');
+                return;
+            }
         }
         try {
             const finalData = {
@@ -233,10 +251,13 @@ const ReservationManagement = () => {
 
     const handleUpdateStatus = async (id, status) => {
         try {
-            await api.patch(`/reservations/${id}/status`, { status });
+            const { data } = await api.patch(`/reservations/${id}/status`, { status });
+            setReservations(prev => prev.map(r => (r._id === id ? { ...r, status: data?.status || status } : r)));
+            toast.success(`Reservation ${status.toLowerCase()}!`);
             fetchData();
         } catch (error) {
             console.error('Failed to update status', error);
+            toast.error(error?.response?.data?.message || 'Failed to update reservation status');
         }
     };
 
@@ -392,17 +413,37 @@ const ReservationManagement = () => {
                                                 </div>
 
                                                 {/* Actions */}
-                                                {(res.status === 'Confirmed' || res.status === 'Pending') && (
+                                                {res.status === 'Pending' && (
                                                     <div className="flex gap-2 transition-opacity">
                                                         <button
+                                                            type="button"
+                                                            onClick={() => handleUpdateStatus(res._id, 'Confirmed')}
+                                                            className="px-2.5 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer" title="Accept Reservation"
+                                                        >
+                                                            <Check size={14} /> Accept
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleUpdateStatus(res._id, 'Cancelled')}
+                                                            className="px-2.5 py-1.5 bg-red-100 text-red-700 hover:bg-red-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer" title="Decline Reservation"
+                                                        >
+                                                            <X size={14} /> Decline
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {res.status === 'Confirmed' && (
+                                                    <div className="flex gap-2 transition-opacity">
+                                                        <button
+                                                            type="button"
                                                             onClick={() => handleUpdateStatus(res._id, 'Seated')}
-                                                            className="p-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors" title="Seat Guest"
+                                                            className="p-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors cursor-pointer" title="Seat Guest"
                                                         >
                                                             <Check size={18} />
                                                         </button>
                                                         <button
+                                                            type="button"
                                                             onClick={() => handleUpdateStatus(res._id, 'Cancelled')}
-                                                            className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors" title="Cancel Booking"
+                                                            className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors cursor-pointer" title="Cancel Booking"
                                                         >
                                                             <X size={18} />
                                                         </button>
@@ -449,14 +490,21 @@ const ReservationManagement = () => {
                         </div>
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Guest Name</label>
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-200">Guest Name</label>
+                                    <span className="text-[11px] text-gray-400">{(formData.guestName || '').length}/20</span>
+                                </div>
                                 <input
                                     type="text"
                                     required
+                                    maxLength={20}
                                     value={formData.guestName}
-                                    onChange={(e) => setFormData({ ...formData, guestName: e.target.value })}
+                                    onChange={(e) => setFormData({ ...formData, guestName: e.target.value.slice(0, 20) })}
                                     className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all dark:bg-slate-950 dark:border-slate-800"
                                 />
+                                {formData.guestName.length >= 20 && (
+                                    <p className="text-[11px] text-amber-600 mt-1 font-medium">Maximum 20 characters reached.</p>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-slate-200">Phone Number</label>
@@ -481,6 +529,7 @@ const ReservationManagement = () => {
                                     <input
                                         type="date"
                                         required
+                                        min={new Date().toLocaleDateString('en-CA')}
                                         value={formData.date}
                                         onChange={(e) => handleBookingDateChange(e.target.value)}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium dark:bg-slate-950 dark:border-slate-800"
@@ -507,6 +556,9 @@ const ReservationManagement = () => {
                                     <input
                                         type="time"
                                         required
+                                        min={formData.date === new Date().toLocaleDateString('en-CA')
+                                            ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+                                            : undefined}
                                         value={formData.checkInTime}
                                         onChange={(e) => handleCheckInChange(e.target.value)}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-mono font-bold dark:bg-slate-950 dark:border-slate-800"

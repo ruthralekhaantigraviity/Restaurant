@@ -412,7 +412,7 @@ export const markAsRead = async (req, res) => {
             ]
         };
         let notification = await Notification.findOne(query);
-        if (!notification) {
+        if (!notification && ['SuperAdmin', 'SupportAgent'].includes(req.user.role)) {
             notification = await Notification.findById(req.params.id);
         }
         if (notification) {
@@ -435,8 +435,15 @@ export const markAllAsRead = async (req, res) => {
         const conditions = [];
         if (req.user._id) conditions.push({ userId: req.user._id });
         if (req.user.restaurantId) conditions.push({ restaurantId: req.user.restaurantId });
+        if (req.user.role === 'SuperAdmin') {
+            conditions.push({ isSuperAdminOnly: true });
+        }
 
-        const filter = conditions.length > 0 ? { $or: conditions, read: false } : { read: false };
+        if (conditions.length === 0) {
+            return res.status(403).json({ message: 'Not authorized to update notifications' });
+        }
+
+        const filter = { $or: conditions, read: false };
         await Notification.updateMany(filter, { $set: { read: true } });
         res.json({ message: 'All notifications marked as read' });
     } catch (error) {

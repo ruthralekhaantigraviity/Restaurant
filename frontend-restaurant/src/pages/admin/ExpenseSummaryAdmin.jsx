@@ -986,8 +986,12 @@ const ExpenseSummaryAdmin = () => {
                                     <input
                                         type="date"
                                         required
+                                        max={new Date().toLocaleDateString('en-CA')}
                                         value={expenseForm.date}
-                                        onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+                                        onChange={(e) => {
+                                            const maxToday = new Date().toLocaleDateString('en-CA');
+                                            setExpenseForm({ ...expenseForm, date: e.target.value > maxToday ? maxToday : e.target.value });
+                                        }}
                                         className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm"
                                     />
                                 </div>
@@ -1274,8 +1278,12 @@ const ExpenseSummaryAdmin = () => {
                                     <input
                                         type="date"
                                         required
+                                        max={new Date().toLocaleDateString('en-CA')}
                                         value={editForm.date}
-                                        onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                                        onChange={(e) => {
+                                            const maxToday = new Date().toLocaleDateString('en-CA');
+                                            setEditForm({ ...editForm, date: e.target.value > maxToday ? maxToday : e.target.value });
+                                        }}
                                         className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white"
                                     />
                                 </div>

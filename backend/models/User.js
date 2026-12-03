@@ -30,6 +30,27 @@ const userSchema = new mongoose.Schema({
         latitude: { type: Number },
         longitude: { type: Number },
     },
+    profileImage: {
+        type: String,
+        default: '',
+    },
+    walletBalance: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
+    walletTransactions: [
+        {
+            id: { type: String },
+            description: { type: String },
+            date: { type: String },
+            ref: { type: String },
+            amount: { type: Number, required: true },
+            type: { type: String, enum: ['credit', 'debit'], required: true },
+            orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+            createdAt: { type: Date, default: Date.now },
+        }
+    ],
     role: {
         type: String,
         required: true,

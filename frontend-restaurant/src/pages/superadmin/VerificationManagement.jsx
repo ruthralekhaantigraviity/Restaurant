@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { getApiUrl } from '../../utils/axiosInstance';
+import { getApiUrl, PROD_API_URL } from '../../utils/axiosInstance';
 import { ShieldCheck, Eye, Check, X, Clock, AlertTriangle, FileText, Download, CheckCircle, XCircle, ArrowUpRight, History, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -20,6 +20,8 @@ const VerificationManagement = () => {
     const [loading, setLoading] = useState(true);
     const [selectedReview, setSelectedReview] = useState(null);
     const [previewDoc, setPreviewDoc] = useState(null); // Document preview modal
+    const [previewError, setPreviewError] = useState(false);
+    const [triedProdFallback, setTriedProdFallback] = useState(false);
 
     // Form inputs for review
     const [overallStatus, setOverallStatus] = useState('Verified');
@@ -578,42 +580,69 @@ const VerificationManagement = () => {
             {/* Document Preview Modal */}
             {previewDoc && (
                 <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-                    <div className="absolute inset-0" onClick={() => setPreviewDoc(null)}></div>
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[85vh] relative z-10 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+                    <div className="absolute inset-0" onClick={() => { setPreviewDoc(null); setPreviewError(false); setTriedProdFallback(false); }}></div>
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-3xl max-h-[85vh] relative z-10 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-gray-100 dark:border-slate-800">
 
-                        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                            <span className="font-black text-gray-900 text-base">{previewDoc.label} Preview</span>
-                            <div className="flex items-center gap-2">
+                        <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex justify-between items-center bg-gray-50 dark:bg-slate-900 shrink-0">
+                            <span className="font-black text-gray-900 dark:text-white text-base truncate pr-4">{previewDoc.label} Preview</span>
+                            <div className="flex items-center gap-2 shrink-0">
                                 <a
                                     href={getFullUrl(previewDoc.path)}
                                     download
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="p-2 text-blue-600 hover:bg-blue-50 border border-blue-200 rounded-xl transition-all"
+                                    className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-xl transition-all"
                                     title="Open / Download"
                                 >
                                     <Download size={14} />
                                 </a>
                                 <button
-                                    onClick={() => setPreviewDoc(null)}
-                                    className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
+                                    onClick={() => { setPreviewDoc(null); setPreviewError(false); setTriedProdFallback(false); }}
+                                    className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
                                 >
                                     <X size={14} />
                                 </button>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-auto bg-gray-900 p-6 flex items-center justify-center">
+                        <div className="flex-1 min-h-[320px] sm:min-h-[420px] overflow-auto bg-slate-950 p-6 flex items-center justify-center">
                             {previewDoc.path.toLowerCase().endsWith('.pdf') ? (
                                 <iframe
                                     src={getFullUrl(previewDoc.path)}
                                     title="PDF Document"
                                     className="w-full h-[60vh] border-0 rounded-2xl bg-white"
                                 />
+                            ) : previewError ? (
+                                <div className="flex flex-col items-center justify-center text-center space-y-3 max-w-sm p-6 rounded-2xl bg-slate-900 border border-slate-800">
+                                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                                        <FileText size={24} />
+                                    </div>
+                                    <h4 className="text-sm font-bold text-white">Document Preview Unavailable</h4>
+                                    <p className="text-xs text-slate-400 leading-relaxed">
+                                        The image file could not be loaded from the server. You can try opening it directly or request the restaurant to re-upload this document.
+                                    </p>
+                                    <a
+                                        href={getFullUrl(previewDoc.path)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5"
+                                    >
+                                        <Download size={13} /> Open File URL
+                                    </a>
+                                </div>
                             ) : (
                                 <img
-                                    src={getFullUrl(previewDoc.path)}
+                                    src={triedProdFallback && !previewDoc.path.startsWith('http') && !previewDoc.path.startsWith('data:')
+                                        ? `${new URL(PROD_API_URL).origin}${previewDoc.path.startsWith('/') ? '' : '/'}${previewDoc.path}`
+                                        : getFullUrl(previewDoc.path)}
                                     alt={previewDoc.label}
+                                    onError={() => {
+                                        if (!triedProdFallback && !previewDoc.path.startsWith('http') && !previewDoc.path.startsWith('data:')) {
+                                            setTriedProdFallback(true);
+                                        } else {
+                                            setPreviewError(true);
+                                        }
+                                    }}
                                     className="max-w-full max-h-[60vh] object-contain rounded-xl shadow-lg border border-gray-800"
                                 />
                             )}

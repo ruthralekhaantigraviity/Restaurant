@@ -432,7 +432,7 @@ const ChefDashboard = () => {
 
     // Helper for Timer Color Badges
     const getTimerColorClass = (mins) => {
-        if (mins >= 15) return 'bg-red-600 text-white animate-pulse border-red-400';
+        if (mins >= 15) return 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-700';
         if (mins >= 10) return 'bg-amber-500 text-slate-950 border-amber-300';
         return 'bg-emerald-600 text-white border-emerald-400';
     };
@@ -730,11 +730,17 @@ const ChefDashboard = () => {
                             return (
                                 <div
                                     key={order._id}
-                                    className={`${order.status === 'Pending' || order.status === 'Accepted' ? 'bg-amber-100 dark:bg-amber-900' : order.status === 'Preparing' ? 'bg-blue-100 dark:bg-blue-900' : ['Ready','Ready for Pickup'].includes(order.status) ? 'bg-emerald-100 dark:bg-emerald-900' : 'bg-gray-100 dark:bg-gray-800'} rounded-2xl sm:rounded-3xl shadow-lg sm:shadow-xl dark:shadow-2xl flex flex-col overflow-hidden border-2 transition-all duration-300 ${isPriority ? 'border-red-500 shadow-red-500/10' : 'border-slate-200 dark:border-slate-800/90'
+                                    className={`bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-md dark:shadow-2xl flex flex-col overflow-hidden border transition-all duration-300 ${isPriority ? 'border-rose-300 dark:border-rose-500/60 ring-1 ring-rose-200 dark:ring-rose-500/30' : 'border-slate-200 dark:border-slate-800'
                                         }`}
                                 >
                                     {/* Ticket Top Header */}
-                                    <div className={`px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center ${isPriority ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white' : 'bg-gradient-to-r from-amber-600 to-orange-600 text-white border-b border-amber-500'
+                                    <div className={`px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center ${isPriority
+                                        ? 'bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800/60'
+                                        : order.status === 'Preparing'
+                                            ? 'bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800/60'
+                                            : ['Ready', 'Ready for Pickup'].includes(order.status)
+                                                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800/60'
+                                                : 'bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60'
                                         }`}>
                                         <div className="space-y-1 min-w-0 pr-1.5 flex-1">
                                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -762,21 +768,21 @@ const ChefDashboard = () => {
                                             </div>
 
                                             <div className="flex flex-wrap gap-1 sm:gap-1.5">
-                                                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-slate-200 dark:bg-white/20 text-slate-800 dark:text-white px-2 sm:px-2.5 py-0.5 rounded-full">
+                                                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 py-0.5 rounded-full">
                                                     {order.orderType === 'Dine In' ? `📍 Table ${order.tableNumber || 'Any'}` : `🛵 ${order.orderType}`}
                                                 </span>
                                                 {order.serviceType && (
-                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 sm:px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2 sm:px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-700/50">
                                                         {order.serviceType === 'Self Dine-In (KFC Style)' ? 'Self Dine-In' : 'Table Service'}
                                                     </span>
                                                 )}
                                                 {order.customerName && (
-                                                    <span className="text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-white/10 px-2 py-0.5 rounded-full">
+                                                    <span className="text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-white/10 border border-slate-200/70 dark:border-white/10 px-2 py-0.5 rounded-full">
                                                         👤 {order.customerName}
                                                     </span>
                                                 )}
                                                 {isOverdue && (
-                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-yellow-400 text-black px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
                                                         <Flame size={11} /> OVERDUE
                                                     </span>
                                                 )}

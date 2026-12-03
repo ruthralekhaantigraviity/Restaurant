@@ -75,6 +75,15 @@ const WaiterTopbar = () => {
         }
     };
 
+    const handleMarkAllAsRead = async () => {
+        try {
+            await api.put('/notifications/read-all');
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        } catch (err) {
+            console.error('Failed to mark all notifications read', err);
+        }
+    };
+
     const handleDeleteNotification = async (id, e) => {
         if (e) e.stopPropagation();
         try {
@@ -111,8 +120,9 @@ const WaiterTopbar = () => {
             <div className="flex items-center gap-1.5 sm:gap-2 md:gap-4">
                 <button 
                     onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))} 
-                    className="md:hidden p-2 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg shrink-0 cursor-pointer"
+                    className="p-2 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg shrink-0 cursor-pointer"
                     aria-label="Toggle Sidebar"
+                    title="Toggle Sidebar"
                 >
                     <Menu size={22} />
                 </button>
@@ -187,15 +197,26 @@ const WaiterTopbar = () => {
                                         </span>
                                     )}
                                 </div>
-                                {notifications.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={handleClearAll}
-                                        className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
-                                    >
-                                        <Trash2 size={12} /> Clear All
-                                    </button>
-                                )}
+                                <div className="flex items-center gap-2.5">
+                                    {unreadCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleMarkAllAsRead}
+                                            className="text-[11px] font-bold text-green-600 dark:text-green-400 hover:underline cursor-pointer"
+                                        >
+                                            Mark all read
+                                        </button>
+                                    )}
+                                    {notifications.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleClearAll}
+                                            className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
+                                        >
+                                            <Trash2 size={12} /> Clear All
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                             <div className="max-h-96 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800">
                                 {notifications.length === 0 ? (

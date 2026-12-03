@@ -94,9 +94,13 @@ const DishDetailModal = ({
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5A1F] bg-orange-50 dark:bg-orange-950/40 px-2.5 py-0.5 rounded-full border border-orange-100 dark:border-orange-800/60">
                                 <Store size={12} /> {restName}
                             </span>
-                            {dish.rating && (
+                            {dish.rating ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200/70 dark:border-amber-800/60">
                                     <Star size={11} className="fill-amber-400 text-amber-400" /> {dish.rating}
+                                </span>
+                            ) : (
+                                <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                                    No reviews yet
                                 </span>
                             )}
                         </div>

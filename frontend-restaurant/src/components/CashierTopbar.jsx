@@ -36,6 +36,15 @@ const CashierTopbar = () => {
         }
     };
 
+    const handleMarkAllAsRead = async () => {
+        try {
+            await api.put('/notifications/read-all');
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        } catch (err) {
+            console.error('Failed to mark all notifications read', err);
+        }
+    };
+
     const handleDeleteNotification = async (id, e) => {
         if (e) e.stopPropagation();
         try {
@@ -165,15 +174,26 @@ const CashierTopbar = () => {
                                         </span>
                                     )}
                                 </div>
-                                {notifications.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={handleClearAll}
-                                        className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
-                                    >
-                                        <Trash2 size={12} /> Clear All
-                                    </button>
-                                )}
+                                <div className="flex items-center gap-2.5">
+                                    {unreadCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleMarkAllAsRead}
+                                            className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                                        >
+                                            Mark all read
+                                        </button>
+                                    )}
+                                    {notifications.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleClearAll}
+                                            className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer transition-colors"
+                                        >
+                                            <Trash2 size={12} /> Clear All
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                             <div className="max-h-96 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800">
                                 {notifications.length === 0 ? (

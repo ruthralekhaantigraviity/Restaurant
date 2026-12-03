@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Settings, Save, Bell, Lock, User, Store, Sun } from 'lucide-react';
+import { Settings, Save, Bell, Lock, User, Store, Sun, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import PasswordStrengthMeter, { isStrongPassword } from '../../components/PasswordStrengthMeter';
 
 const ManagerSettings = () => {
     const { api, user, restaurant } = useAuth();
@@ -9,6 +10,7 @@ const ManagerSettings = () => {
     const [saving, setSaving] = useState(false);
     const [loadingBranch, setLoadingBranch] = useState(true);
     const [branchId, setBranchId] = useState('');
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const [branchForm, setBranchForm] = useState({
         name: '',
@@ -106,8 +108,8 @@ const ManagerSettings = () => {
     };
 
     const handlePasswordUpdate = async () => {
-        if (!passwordForm.newPassword || passwordForm.newPassword.length < 6) {
-            toast.error('New password must be at least 6 characters long');
+        if (!passwordForm.newPassword || !isStrongPassword(passwordForm.newPassword)) {
+            toast.error('New password must be at least 8 characters and include uppercase, lowercase, number, and special character');
             return;
         }
         if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -282,14 +284,38 @@ const ManagerSettings = () => {
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-bold text-gray-700 dark:text-slate-300">New Password</label>
-                                    <input type="password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm(prev => ({ ...prev, newPassword: e.target.value }))} placeholder="Enter new password" className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white transition-colors" />
+                                    <input type="password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm(prev => ({ ...prev, newPassword: e.target.value }))} placeholder="Enter new password (min 8 chars)" className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white transition-colors" />
+                                    <PasswordStrengthMeter password={passwordForm.newPassword} className="mt-2" />
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-bold text-gray-700 dark:text-slate-300">Confirm New Password</label>
-                                    <input type="password" value={passwordForm.confirmPassword} onChange={(e) => setPasswordForm(prev => ({ ...prev, confirmPassword: e.target.value }))} placeholder="Confirm new password" className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-green-500 focus:bg-white transition-colors" />
+                                    <div className="relative">
+                                        <input
+                                            type={showConfirmPassword ? 'text' : 'password'}
+                                            value={passwordForm.confirmPassword}
+                                            onChange={(e) => setPasswordForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                                            placeholder="Confirm new password"
+                                            className={`w-full bg-gray-50 dark:bg-slate-800 border rounded-xl px-4 py-2.5 pr-10 text-sm text-gray-900 dark:text-white focus:outline-none focus:bg-white transition-colors ${
+                                                passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword
+                                                    ? 'border-red-400 focus:border-red-500'
+                                                    : 'border-gray-200 dark:border-slate-700 focus:border-green-500'
+                                            }`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirmPassword(prev => !prev)}
+                                            aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                        >
+                                            {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
+                                    {passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword && (
+                                        <p className="text-xs text-red-500 font-medium">Passwords do not match</p>
+                                    )}
                                 </div>
                                 <div className="pt-2">
-                                    <button type="button" onClick={handlePasswordUpdate} disabled={updatingPassword} className="bg-gray-900 hover:bg-black text-white px-5 py-2.5 rounded-xl font-bold transition-colors text-sm shadow-md cursor-pointer disabled:opacity-70">
+                                    <button type="button" onClick={handlePasswordUpdate} disabled={updatingPassword || (passwordForm.confirmPassword.length > 0 && passwordForm.newPassword !== passwordForm.confirmPassword)} className="bg-gray-900 hover:bg-black text-white px-5 py-2.5 rounded-xl font-bold transition-colors text-sm shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
                                         {updatingPassword ? 'Updating...' : 'Update Password'}
                                     </button>
                                 </div>

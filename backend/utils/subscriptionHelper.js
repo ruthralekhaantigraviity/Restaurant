@@ -70,6 +70,45 @@ export const findPlanDocument = async (planName) => {
     return await Plan.findOne({ name: { $in: regexes } }).lean();
 };
 
+export const ensureDefaultPlansSeeded = async () => {
+    try {
+        const count = await Plan.countDocuments();
+        if (count === 0) {
+            await Plan.insertMany([
+                {
+                    name: 'Basic',
+                    monthlyPrice: DEFAULT_PLAN_CATALOG.Basic.monthlyPrice,
+                    yearlyPrice: DEFAULT_PLAN_CATALOG.Basic.yearlyPrice,
+                    branchesLimit: 1,
+                    staffLimit: 5,
+                    features: ['1 Branch', 'Basic POS Billing', 'QR Ordering', 'Email Support'],
+                    isActive: true
+                },
+                {
+                    name: 'Pro',
+                    monthlyPrice: DEFAULT_PLAN_CATALOG.Pro.monthlyPrice,
+                    yearlyPrice: DEFAULT_PLAN_CATALOG.Pro.yearlyPrice,
+                    branchesLimit: 3,
+                    staffLimit: 9999,
+                    features: ['Up to 3 Branches', 'Kitchen Display System', 'Online Ordering', 'Advanced Analytics', 'Priority Support'],
+                    isActive: true
+                },
+                {
+                    name: 'Enterprise',
+                    monthlyPrice: DEFAULT_PLAN_CATALOG.Enterprise.monthlyPrice,
+                    yearlyPrice: DEFAULT_PLAN_CATALOG.Enterprise.yearlyPrice,
+                    branchesLimit: 9999,
+                    staffLimit: 9999,
+                    features: ['Unlimited Branches', 'Custom APIs & Webhooks', 'Dedicated Account Manager', 'SLA Guarantee', 'White-label Branding'],
+                    isActive: true
+                }
+            ]);
+        }
+    } catch (err) {
+        console.warn('Default plan seed notice:', err.message);
+    }
+};
+
 export const resolvePlanPrice = async (planName, billingCycle = 'monthly') => {
     const normalized = normalizePlanName(planName);
     const planDoc = await findPlanDocument(planName);
@@ -199,7 +238,25 @@ export const evaluateSubscriptionAccess = async (restaurant, { notifyOnExpire = 
     const sub = restaurant.subscription || {};
     const now = new Date();
 
-    // 0. SuperAdmin Restaurant Approval Check
+    // 0. SuperAdmin Restaurant Suspension / Rejection / Approval Check
+    if (restaurant.isActive === false) {
+        return {
+            isFrozen: true,
+            isSuspended: true,
+            approvalStatus: 'Suspended',
+            message: 'Your restaurant account has been suspended by SuperAdmin. Please contact support for assistance.',
+        };
+    }
+
+    if (restaurant.approvalStatus === 'Rejected') {
+        return {
+            isFrozen: true,
+            isRejected: true,
+            approvalStatus: 'Rejected',
+            message: 'Your restaurant registration was rejected by SuperAdmin. Please update and re-submit your verification documents or contact support.',
+        };
+    }
+
     // Without SuperAdmin approval, the admin side cannot access or use the operational dashboard
     if (restaurant.approvalStatus !== 'Approved') {
         return {

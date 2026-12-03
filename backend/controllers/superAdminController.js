@@ -9,6 +9,8 @@ import Ticket from '../models/Ticket.js';
 import Notification from '../models/Notification.js';
 import Branch from '../models/Branch.js';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
+import { invalidateSubscriptionCache } from '../middleware/subscriptionMiddleware.js';
+import { invalidateAuthCache } from '../middleware/authMiddleware.js';
 
 // @desc    Get global stats
 // @route   GET /api/super-admin/stats
@@ -96,7 +98,7 @@ export const getRestaurants = async (req, res) => {
     try {
         const [restaurants, revenues, users, payments] = await Promise.all([
             Restaurant.find({ isDeleted: { $ne: true } })
-                .select('_id name status approvalStatus subscription ownerId address phone contactEmail posConfig billingConfig')
+                .select('_id name status approvalStatus verificationStatus isActive isDeleted subscription ownerId address city phone contactEmail posConfig billingConfig createdAt')
                 .populate('ownerId', 'name email phoneNumber')
                 .sort({ createdAt: -1 })
                 .lean(),
@@ -439,7 +441,9 @@ export const deleteRestaurant = async (req, res) => {
 
 export const getPlans = async (req, res) => {
     try {
-        const plans = await Plan.find();
+        const { ensureDefaultPlansSeeded } = await import('../utils/subscriptionHelper.js');
+        await ensureDefaultPlansSeeded();
+        const plans = await Plan.find().sort({ monthlyPrice: 1, createdAt: 1 });
         res.json(plans);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -558,6 +562,8 @@ export const updateApprovalStatus = async (req, res) => {
         if (req.body.commissionRate !== undefined) restaurant.commissionRate = req.body.commissionRate;
         
         await restaurant.save();
+        invalidateSubscriptionCache(restaurant._id);
+        invalidateAuthCache(restaurant._id);
         res.json(restaurant);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -596,6 +602,28 @@ export const markSuperAdminNotificationAsRead = async (req, res) => {
         notification.read = true;
         await notification.save();
         res.json(notification);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Mark all notifications as read for Super Admin
+// @route   PUT /api/super-admin/notifications/read-all
+// @access  Private/SuperAdmin
+export const markAllSuperAdminNotificationsAsRead = async (req, res) => {
+    try {
+        await Notification.updateMany(
+            {
+                read: false,
+                $or: [
+                    { isSuperAdminOnly: true },
+                    { type: 'System', restaurantId: { $exists: false } },
+                    { type: 'System', restaurantId: null }
+                ]
+            },
+            { $set: { read: true } }
+        );
+        res.json({ message: 'All notifications marked as read' });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -1174,7 +1202,7 @@ export const manualUnfreezeRestaurant = async (req, res) => {
 // @access  Private/SuperAdmin
 export const createRestaurantBySuperAdmin = async (req, res) => {
     try {
-        const { name, ownerName, email, password, phoneNumber, plan, billingCycle, paymentStatus } = req.body;
+        const { name, ownerName, email, password, phoneNumber, plan, billingCycle, paymentStatus, workingHours } = req.body;
         
         if (!name || !ownerName || !email || !password || !phoneNumber) {
             return res.status(400).json({ message: 'Restaurant name, owner name, email, password, and phone number are required.' });
@@ -1222,6 +1250,14 @@ export const createRestaurantBySuperAdmin = async (req, res) => {
             isActive: true,
             isProfileApproved: true,
             status: 'Active',
+            ...(Array.isArray(workingHours) && workingHours.length > 0 ? {
+                workingHours: workingHours.map(w => ({
+                    day: w.day,
+                    openTime: w.openTime || '09:00',
+                    closeTime: w.closeTime || '22:00',
+                    isClosed: Boolean(w.isClosed)
+                }))
+            } : {}),
             subscription: {
                 plan: selectedPlan,
                 status: 'Active',

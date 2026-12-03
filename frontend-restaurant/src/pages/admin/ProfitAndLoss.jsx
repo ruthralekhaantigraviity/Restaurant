@@ -212,16 +212,24 @@ const ProfitAndLoss = () => {
                             <input 
                                 type="date"
                                 required
+                                max={new Date().toLocaleDateString('en-CA')}
                                 value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
+                                onChange={(e) => {
+                                    const maxToday = new Date().toLocaleDateString('en-CA');
+                                    setStartDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                }}
                                 className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
                             />
                             <span className="text-xs text-slate-400">to</span>
                             <input 
                                 type="date"
                                 required
+                                max={new Date().toLocaleDateString('en-CA')}
                                 value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
+                                onChange={(e) => {
+                                    const maxToday = new Date().toLocaleDateString('en-CA');
+                                    setEndDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                }}
                                 className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
                             />
                             <button 

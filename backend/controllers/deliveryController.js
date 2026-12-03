@@ -617,19 +617,35 @@ export const getDeliveryAnalytics = async (req, res) => {
         const totalDeliveries = completedOrders.length;
         const totalEarnings = completedOrders.reduce((acc, curr) => acc + (curr.deliveryCharge || 0), 0);
         
-        // Mock analytics data
-        const avgDeliveryTime = totalDeliveries > 0 ? 24 : 0; // 24 minutes mock
+        const deliveryTimes = completedOrders
+            .map(o => {
+                const end = o.deliveredAt ? new Date(o.deliveredAt) : (o.updatedAt ? new Date(o.updatedAt) : null);
+                const start = o.createdAt ? new Date(o.createdAt) : null;
+                if (!end || !start) return null;
+                const mins = Math.round((end.getTime() - start.getTime()) / 60000);
+                return mins > 0 && mins < 600 ? mins : null;
+            })
+            .filter(m => m !== null);
+        const avgDeliveryTime = deliveryTimes.length > 0
+            ? Math.round(deliveryTimes.reduce((sum, m) => sum + m, 0) / deliveryTimes.length)
+            : 0;
+
         const successRate = totalDeliveries + cancelledOrders.length > 0
             ? Math.round((totalDeliveries / (totalDeliveries + cancelledOrders.length)) * 100)
-            : 100;
-        
+            : 0;
+
+        const ratedOrders = completedOrders.filter(o => o.deliveryRating && typeof o.deliveryRating.overall === 'number');
+        const avgRating = ratedOrders.length > 0
+            ? Number((ratedOrders.reduce((sum, o) => sum + o.deliveryRating.overall, 0) / ratedOrders.length).toFixed(1))
+            : 0;
+
         res.json({
             totalDeliveries,
             avgDeliveryTime: `${avgDeliveryTime} mins`,
             deliverySuccessRate: `${successRate}%`,
-            cancellationRate: `${100 - successRate}%`,
+            cancellationRate: `${totalDeliveries + cancelledOrders.length > 0 ? 100 - successRate : 0}%`,
             totalDeliveryEarnings: totalEarnings,
-            avgRating: 4.8
+            avgRating
         });
     } catch (error) {
         res.status(500).json({ message: error.message });

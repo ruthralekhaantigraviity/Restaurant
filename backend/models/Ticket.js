@@ -15,6 +15,14 @@ const ticketSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Branch'
     },
+    customerId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
+    orderId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Order'
+    },
     subject: {
         type: String,
         required: true

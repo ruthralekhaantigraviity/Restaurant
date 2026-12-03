@@ -228,7 +228,7 @@ export default function Explore() {
             restaurantId: restId,
             restaurantName: restName,
             discount: d.discount ? `${d.discount}% OFF` : (i % 2 === 0 ? '20% OFF' : null),
-            rating: d.rating ? String(d.rating) : '4.8',
+            rating: d.rating ? String(d.rating) : null,
             price: d.price || 0,
             originalPrice: d.originalPrice || (d.price ? Math.round(d.price * 1.25) : 0),
             cuisine: inferredCuisine,
@@ -426,7 +426,6 @@ export default function Explore() {
       }
     } catch (err) {
       toast.dismiss(loadingToast);
-      console.warn('GPS location detection error:', err);
       if (err?.code === 1 || err?.message?.toLowerCase().includes('denied')) {
         setLocationModal({
           isOpen: true,
@@ -435,7 +434,7 @@ export default function Explore() {
           message: 'Location permission was denied. Please allow location access in your browser settings or select your city manually.'
         });
       } else {
-        toast.error('Could not get GPS location. Please select your city manually.');
+        toast('GPS unavailable — please select your city manually.', { icon: '📍' });
         setIsLocationPickerOpen(true);
       }
     } finally {
@@ -678,7 +677,6 @@ export default function Explore() {
               { id: 'home', label: 'Home', targetId: 'home' },
               { id: 'restaurants', label: 'Restaurants', targetId: 'featured-restaurants' },
               { id: 'menu', label: 'Menu', targetId: 'popular-dishes' },
-              { id: 'about', label: 'About Us', targetId: 'how-it-works' },
             ].map((item) => {
               const isActive = activeNav === item.id;
               return (
@@ -1268,7 +1266,7 @@ export default function Explore() {
                           <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold">
                             <div className="flex items-center gap-1 text-slate-800 font-bold">
                               <Star size={12} className="fill-amber-400 text-amber-400" />
-                              <span>{rest.rating || '4.5'}</span>
+                              <span>{rest.rating || 'No reviews yet'}</span>
                             </div>
                             <span className="text-slate-300 mx-1">•</span>
                             <div className="flex items-center gap-1 text-slate-500">
@@ -1507,7 +1505,7 @@ export default function Explore() {
                         )}
                         <div className="flex items-center gap-1 text-xs text-slate-600 font-semibold">
                           <Star size={11} className="fill-amber-400 text-amber-400" />
-                          <span>{dish.rating}</span>
+                          <span>{dish.rating || 'No reviews yet'}</span>
                         </div>
                         <div className="flex items-baseline gap-1.5 pt-1">
                           <span className="text-base font-extrabold text-slate-900">
@@ -1930,7 +1928,6 @@ export default function Explore() {
                 <li><button type="button" onClick={() => handleNavClick('home', 'home')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Home</button></li>
                 <li><button type="button" onClick={() => handleNavClick('restaurants', 'featured-restaurants')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Restaurants</button></li>
                 <li><button type="button" onClick={() => handleNavClick('menu', 'popular-dishes')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">Menu</button></li>
-                <li><button type="button" onClick={() => handleNavClick('about', 'how-it-works')} className="hover:text-[#FF5A1F] transition-colors cursor-pointer text-left">About Us</button></li>
               </ul>
             </div>
 

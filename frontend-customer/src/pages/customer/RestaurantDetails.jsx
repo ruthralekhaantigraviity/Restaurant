@@ -427,8 +427,14 @@ const RestaurantDetails = () => {
 
                         {/* Dining Rating Pill */}
                         <div className="shrink-0 flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/40 rounded-xl text-emerald-700 dark:text-emerald-400 font-black text-xs sm:text-sm shadow-2xs self-start">
-                            <span>4.5</span>
-                            <Star size={12} className="fill-emerald-600 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-400" />
+                            {restaurant.rating ? (
+                                <>
+                                    <span>{restaurant.rating}</span>
+                                    <Star size={12} className="fill-emerald-600 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-400" />
+                                </>
+                            ) : (
+                                <span className="text-[11px] font-bold">No reviews yet</span>
+                            )}
                         </div>
                     </div>
 

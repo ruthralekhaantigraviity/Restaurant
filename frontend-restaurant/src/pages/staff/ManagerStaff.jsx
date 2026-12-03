@@ -1144,8 +1144,12 @@ const ManagerStaff = () => {
                                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Attendance Date</label>
                                 <input
                                     type="date"
+                                    max={new Date().toLocaleDateString('en-CA')}
                                     value={attendanceDate}
-                                    onChange={(e) => setAttendanceDate(e.target.value)}
+                                    onChange={(e) => {
+                                        const maxToday = new Date().toLocaleDateString('en-CA');
+                                        setAttendanceDate(e.target.value > maxToday ? maxToday : e.target.value);
+                                    }}
                                     className="px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500"
                                 />
                             </div>

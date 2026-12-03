@@ -119,10 +119,10 @@ const Menu = () => {
                 }
             } catch (_) { }
 
-            // 3. Fallback to client instance
+            // 3. Fetch from active backend client instance
             try {
                 const { data } = await client.get('/menu');
-                if (isMounted && Array.isArray(data) && data.length > 0) {
+                if (isMounted && Array.isArray(data)) {
                     setMenuItems(data);
                     try {
                         sessionStorage.setItem('foodnest_menu_cache', JSON.stringify(data));
@@ -132,16 +132,7 @@ const Menu = () => {
                 }
             } catch (error) {
                 console.warn('Initial menu fetch notice:', error?.message || error);
-            }
-
-            // 4. Fallback to cloud production API if local was unreachable
-            try {
-                const prodRes = await axios.get(`${PROD_API_URL}/menu`, { timeout: 10000 });
-                if (isMounted && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
-                    setMenuItems(prodRes.data);
-                }
-            } catch (_) { }
-            finally {
+            } finally {
                 if (isMounted) setLoading(false);
             }
         };
@@ -199,25 +190,13 @@ const Menu = () => {
             const itemDesc = (item.description || '').toLowerCase();
             const restName = (item.restaurantId?.name || '').toLowerCase();
 
+            const selectedCat = activeCategory.toLowerCase().trim();
+            const normalizeCat = (c) => c.replace(/s$/, '');
             let matchesCategory = false;
             if (activeCategory === 'All') {
                 matchesCategory = true;
-            } else if (activeCategory === 'Mains & Meals' || activeCategory === 'Mains') {
-                matchesCategory = [
-                    'mains', 'main', 'meal', 'meals', 'pizza', 'pizzas', 'burger', 'burgers',
-                    'rice', 'biryani', 'biriyani', 'briyani', 'curry', 'curries', 'roti',
-                    'bread', 'breads', 'chinese', 'south indian', 'north indian', 'dosa', 'dhosa', 'idily', 'idli', 'thali'
-                ].includes(itemCat) || itemName.includes('dosa') || itemName.includes('biryani') || itemName.includes('roti') || itemName.includes('idily');
-            } else if (activeCategory === 'Starters') {
-                matchesCategory = ['sides', 'side', 'bbq', 'starters', 'starter', 'appetizer', 'appetizers', 'snacks', 'snack'].includes(itemCat);
-            } else if (activeCategory === 'Salads') {
-                matchesCategory = ['salads', 'salad', 'soup', 'soups', 'healthy'].includes(itemCat);
-            } else if (activeCategory === 'Desserts') {
-                matchesCategory = ['desserts', 'dessert', 'sweets', 'sweet', 'cake', 'ice cream'].includes(itemCat);
-            } else if (activeCategory === 'Beverages') {
-                matchesCategory = ['beverages', 'beverage', 'drinks', 'drink', 'tea', 'coffee', 'juice', 'shake', 'shakes'].includes(itemCat);
             } else {
-                matchesCategory = itemCat === activeCategory.toLowerCase().trim();
+                matchesCategory = itemCat === selectedCat || normalizeCat(itemCat) === normalizeCat(selectedCat);
             }
 
             const matchesSearch = !cleanQuery ||
@@ -444,8 +423,14 @@ const Menu = () => {
                                             </h4>
 
                                             <div className="flex items-center gap-1 text-xs text-slate-600 font-semibold">
-                                                <Star size={11} className="fill-amber-400 text-amber-400" />
-                                                <span>{item.rating || '4.5'}</span>
+                                                {item.rating ? (
+                                                    <>
+                                                        <Star size={11} className="fill-amber-400 text-amber-400" />
+                                                        <span>{item.rating}</span>
+                                                    </>
+                                                ) : (
+                                                    <span className="text-[11px] text-slate-400 font-normal">No reviews yet</span>
+                                                )}
                                                 {item.category && (
                                                     <span className="text-[11px] text-slate-400 font-normal ml-1">
                                                         • {item.category}

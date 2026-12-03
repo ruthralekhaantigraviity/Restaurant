@@ -32,8 +32,25 @@ export const CustomerAuthProvider = ({ children }) => {
         setLoading(false);
     }, []);
 
+    const clearCustomerCaches = () => {
+        localStorage.removeItem('restosys_cart');
+        localStorage.removeItem('restosys_wishlist');
+        localStorage.removeItem('customerWalletBalance');
+        localStorage.removeItem('customerWalletTransactions');
+        localStorage.removeItem('customer_redeemed_points');
+        localStorage.removeItem('restosys_recently_viewed');
+        localStorage.removeItem('customerReservations');
+        try {
+            sessionStorage.removeItem('restosys_cust_orders_cache');
+            sessionStorage.removeItem('restosys_reg_rests_cache');
+            sessionStorage.removeItem('restosys_live_menu_cache');
+            sessionStorage.removeItem('foodnest_menu_cache');
+        } catch (_) { }
+    };
+
     const login = async (email, password) => {
         try {
+            clearCustomerCaches();
             const { data } = await api.post('/auth/login', { email, password, loginType: 'customer' });
             setUser(data);
             if (data?.token) localStorage.setItem('token', data.token);
@@ -48,21 +65,48 @@ export const CustomerAuthProvider = ({ children }) => {
         }
     };
 
-    const register = async (name, email, password, roleName, phoneNumber) => {
+    const register = async (name, email, password, roleName, phoneNumber, address = '') => {
         try {
-            const { data } = await api.post('/auth/register', { name, email, password, phoneNumber, roleName: 'Customer', loginType: 'customer' });
+            const { data } = await api.post('/auth/register', {
+                name,
+                email,
+                password,
+                phoneNumber,
+                address,
+                location: address,
+                roleName: 'Customer',
+                loginType: 'customer'
+            });
+            clearCustomerCaches();
             setUser(data);
             if (data?.token) localStorage.setItem('token', data.token);
             localStorage.setItem('restosys_customer_user', JSON.stringify(data));
-            localStorage.removeItem('restosys_cart');
-            localStorage.removeItem('restosys_wishlist');
-            localStorage.removeItem('customerWalletBalance');
-            localStorage.removeItem('customerReservations');
             return { success: true, data };
         } catch (error) {
             console.error('Register error:', error.response?.data || error.message);
             return { success: false, message: error.response?.data?.message || 'Registration failed' };
         }
+    };
+
+    const updateUser = (updatedFields) => {
+        setUser((prev) => {
+            const merged = { ...(prev || {}), ...(updatedFields || {}) };
+            try {
+                localStorage.setItem('restosys_customer_user', JSON.stringify(merged));
+            } catch (_) { }
+            return merged;
+        });
+    };
+
+    const refreshProfile = async () => {
+        try {
+            const { data } = await api.get('/users/profile');
+            if (data && data._id) {
+                updateUser(data);
+                return data;
+            }
+        } catch (_) { }
+        return null;
     };
 
     const logout = () => {
@@ -72,22 +116,12 @@ export const CustomerAuthProvider = ({ children }) => {
         setUser(null);
         localStorage.removeItem('token');
         localStorage.removeItem('restosys_customer_user');
-        localStorage.removeItem('restosys_cart');
-        localStorage.removeItem('restosys_wishlist');
-        localStorage.removeItem('customerWalletBalance');
-        localStorage.removeItem('customerWalletTransactions');
-        localStorage.removeItem('customerReservations');
-        try {
-            sessionStorage.removeItem('restosys_cust_orders_cache');
-            sessionStorage.removeItem('restosys_reg_rests_cache');
-            sessionStorage.removeItem('restosys_live_menu_cache');
-            sessionStorage.removeItem('foodnest_menu_cache');
-        } catch (_) { }
+        clearCustomerCaches();
         window.location.href = '/customer/login';
     };
 
     return (
-        <CustomerAuthContext.Provider value={{ user, login, register, logout, loading, api }}>
+        <CustomerAuthContext.Provider value={{ user, login, register, logout, updateUser, refreshProfile, loading, api }}>
             {!loading && children}
         </CustomerAuthContext.Provider>
     );

@@ -342,7 +342,9 @@ const Topbar = () => {
                     setHasUnread(false);
                 }
             } catch (error) {
-                console.error('Failed to fetch notifications for topbar', error);
+                if (error?.code !== 'ERR_NETWORK' && error?.response?.status !== 403) {
+                    console.error('Failed to fetch notifications for topbar', error);
+                }
                 setHasUnread(false);
             }
         };
@@ -478,7 +480,7 @@ const Topbar = () => {
                                     <>
                                         {subscriptionState?.isFrozen || ['Frozen', 'Expired', 'Cancelled', 'Inactive'].includes(subStatus) ? (
                                             <button
-                                                onClick={() => setShowUpgradeModal(true)}
+                                                onClick={() => window.dispatchEvent(new CustomEvent('open-upgrade-plan-modal'))}
                                                 title="Subscription Over! Click to renew plan"
                                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-300 hover:bg-red-200 transition-colors animate-pulse cursor-pointer shadow-xs"
                                             >
@@ -487,7 +489,7 @@ const Topbar = () => {
                                             </button>
                                         ) : (
                                             <button
-                                                onClick={() => setShowUpgradeModal(true)}
+                                                onClick={() => window.dispatchEvent(new CustomEvent('open-upgrade-plan-modal'))}
                                                 title="Click to upgrade your plan"
                                                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${meta.bg} ${meta.text} hover:opacity-80 transition-opacity cursor-pointer`}
                                             >
@@ -504,7 +506,7 @@ const Topbar = () => {
                         {/* Avatar */}
                         <div className="relative">
                             <div
-                                onClick={() => isAdmin && meta && setShowUpgradeModal(true)}
+                                onClick={() => isAdmin && meta && window.dispatchEvent(new CustomEvent('open-upgrade-plan-modal'))}
                                 className={`w-10 h-10 bg-green-100 dark:bg-emerald-950/60 rounded-full flex items-center justify-center text-green-600 dark:text-emerald-400 font-bold border border-green-200 dark:border-emerald-800 ${isAdmin && meta ? 'cursor-pointer hover:ring-2 ring-offset-1 ' + (meta.ring || 'ring-green-400') : ''} transition-all`}
                             >
                                 <User size={20} />

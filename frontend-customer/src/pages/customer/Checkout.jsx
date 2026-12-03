@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useCart } from '../../context/CartContext';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { CreditCard, MapPin, Ticket, ChevronRight, Utensils, CheckCircle, ShieldCheck, ArrowRight, Store, AlertTriangle, QrCode } from 'lucide-react';
+import { CreditCard, MapPin, Ticket, ChevronRight, Utensils, CheckCircle, ShieldCheck, ArrowRight, Store, AlertTriangle, QrCode, Wallet } from 'lucide-react';
 import axios from 'axios';
 import { getItemImage } from '../../utils/imageHelper';
 import { getApiUrl } from '../../utils/axiosInstance';
@@ -11,7 +11,7 @@ import { getSavedCoordinates, EVENT_LOCATION_UPDATED } from '../../utils/locatio
 
 const Checkout = () => {
     const { cartItems, cartTotal, clearCart } = useCart();
-    const { api } = useCustomerAuth();
+    const { api, user, refreshProfile, updateUser } = useCustomerAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const { restaurantId, branchId } = location.state || {};
@@ -19,6 +19,8 @@ const Checkout = () => {
     const [orderType, setOrderType] = useState('Self-Pickup');
     const [tableNumber, setTableNumber] = useState('');
     const [address, setAddress] = useState('');
+    const [hasEditedAddress, setHasEditedAddress] = useState(false);
+    const [walletBalance, setWalletBalance] = useState(() => Number(user?.walletBalance || 0));
     const [coupon, setCoupon] = useState('');
     const [discount, setDiscount] = useState(0);
     const [availableOffers, setAvailableOffers] = useState([]);
@@ -37,6 +39,31 @@ const Checkout = () => {
     const [restaurantsList, setRestaurantsList] = useState([]);
     const [selectedRestaurantId, setSelectedRestaurantId] = useState('');
     const [publicConfig, setPublicConfig] = useState(null);
+
+    // Fetch live customer profile for saved delivery address & authoritative wallet balance
+    useEffect(() => {
+        if (!api) return;
+        if (typeof refreshProfile === 'function') {
+            refreshProfile().then((fresh) => {
+                if (fresh) {
+                    if (fresh.walletBalance !== undefined) setWalletBalance(Number(fresh.walletBalance) || 0);
+                    if (!hasEditedAddress && !address && fresh.address) {
+                        setAddress(fresh.address);
+                    }
+                }
+            }).catch(() => {});
+        }
+    }, [api]);
+
+    // Auto-populate saved address when Home Delivery is selected (without overwriting manual edits)
+    useEffect(() => {
+        if (orderType === 'Delivery' && !hasEditedAddress && !address.trim()) {
+            const savedAddr = user?.address || user?.location || '';
+            if (savedAddr) {
+                setAddress(savedAddr);
+            }
+        }
+    }, [orderType, user?.address, user?.location, hasEditedAddress, address]);
 
     // Fetch live restaurants list so delivery radius, fees & hours validate properly
     useEffect(() => {
@@ -152,7 +179,15 @@ const Checkout = () => {
         const distKm = Number((R * c).toFixed(1));
         setActualDistance(distKm);
 
-        const maxRadius = settings.radius || 25;
+        const maxRadius = settings.radius || 5;
+        if (distKm > maxRadius) {
+            setCalculatedDeliveryFee(0);
+            setDeliveryValidation({
+                isValid: false,
+                error: `Out of delivery area: Your address is ${distKm} km away, which exceeds the ${maxRadius} km delivery limit. Please select Self-Pickup or Dine In.`
+            });
+            return;
+        }
 
         const minOrderAmt = settings.minOrderAmountForDelivery || 0;
         if (cartTotal < minOrderAmt) {
@@ -177,18 +212,17 @@ const Checkout = () => {
             }
         }
 
-        let fee = settings.baseFee || 30;
-        const freeRadius = settings.freeRadius || 3;
-        const effectiveDist = Math.min(distKm, 25);
-        if (effectiveDist > freeRadius) {
-            fee += (effectiveDist - freeRadius) * (settings.perKmCharge || 10);
+        let fee = Number(settings.baseFee ?? 30);
+        const freeRadius = Number(settings.freeRadius ?? 2);
+        if (distKm > freeRadius) {
+            fee += Number(((distKm - freeRadius) * Number(settings.perKmCharge ?? 10)).toFixed(2));
         }
 
         if (settings.minOrderAmountForFreeDelivery && cartTotal >= settings.minOrderAmountForFreeDelivery) {
             fee = 0;
         }
 
-        setCalculatedDeliveryFee(orderType === 'Delivery' ? fee : 0);
+        setCalculatedDeliveryFee(orderType === 'Delivery' ? Number(fee.toFixed(2)) : 0);
         setDeliveryValidation({ isValid: true, error: '' });
 
     }, [selectedRestaurantObj, publicConfig, orderType, cartTotal, customerCoords]);
@@ -200,8 +234,10 @@ const Checkout = () => {
 
     const pmRaw = publicConfig?.paymentMethods || selectedRestaurantObj?.restaurantConfig?.paymentMethods || { cash: true, upi: true, card: true, onlineGateway: true };
     const paymentOptionsList = [
-        { id: 'Card', label: 'Card', enabled: pmRaw.card !== false || pmRaw.onlineGateway !== false },
-        { id: 'UPI', label: 'UPI', enabled: pmRaw.upi !== false || pmRaw.onlineGateway !== false },
+        { id: 'UPI', label: 'UPI (GPay / PhonePe)', enabled: pmRaw.upi !== false || pmRaw.onlineGateway !== false },
+        { id: 'Card', label: 'Credit / Debit Card', enabled: pmRaw.card !== false || pmRaw.onlineGateway !== false },
+        { id: 'Wallet', label: `Wallet (₹${walletBalance.toFixed(2)})`, enabled: true },
+        { id: 'NetBanking', label: 'Net Banking', enabled: pmRaw.onlineGateway !== false },
         { id: 'Cash on Delivery', label: 'Cash on Delivery', enabled: pmRaw.cash !== false && orderType !== 'Self-Pickup' }
     ];
     // For Self-Pickup orders, Cash on Delivery is strictly removed
@@ -254,7 +290,7 @@ const Checkout = () => {
         );
     }
 
-    const applySpecificOffer = (matchedOffer) => {
+    const applySpecificOffer = async (matchedOffer) => {
         if (!matchedOffer || matchedOffer.isActive === false) {
             toast.error('Invalid or inactive coupon code');
             setDiscount(0);
@@ -274,6 +310,17 @@ const Checkout = () => {
             setDiscount(0);
             setAppliedOffer(null);
             return;
+        }
+
+        if (api && matchedOffer.newCustomerOnly) {
+            try {
+                await api.post('/offers/validate', { code: matchedOffer.code, cartTotal });
+            } catch (valErr) {
+                toast.error(valErr?.response?.data?.message || 'You are not eligible for this offer.');
+                setDiscount(0);
+                setAppliedOffer(null);
+                return;
+            }
         }
 
         let computedDiscount = 0;
@@ -319,7 +366,7 @@ const Checkout = () => {
                 return;
             }
 
-            applySpecificOffer(matchedOffer);
+            await applySpecificOffer(matchedOffer);
         } catch (error) {
             console.error("Failed to apply coupon", error);
             if (inputCode === 'WELCOME20') {
@@ -335,49 +382,54 @@ const Checkout = () => {
         }
     };
 
-    const finalizeOrderSubmission = async (resolvedRestId) => {
-        const isOnlinePaid = paymentMethod !== 'Cash on Delivery';
-        const orderData = {
-            orderItems: cartItems.map(item => ({
-                name: item.name,
-                qty: item.quantity || item.qty || 1,
-                image: item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800',
-                price: item.price,
-                product: (item._id || item.id) && String(item._id || item.id).length === 24 ? String(item._id || item.id) : undefined
-            })),
-            orderType: orderType === 'Delivery' ? 'Delivery' : 'Self-Pickup',
-            serviceType: orderType === 'Delivery' ? 'Delivery' : 'Self-Pickup',
-            source: orderType === 'Delivery' ? 'Walk-in' : 'Self-Pickup',
-            restaurantId: resolvedRestId && resolvedRestId !== 'cart_rest' && /^[0-9a-fA-F]{24}$/.test(resolvedRestId) ? resolvedRestId : undefined,
-            branchId: branchId || undefined,
-            paymentMethod: paymentMethod === 'Cash on Delivery' ? 'Cash on Delivery' : (paymentMethod === 'UPI' ? 'UPI QR' : 'Card'),
-            subscriptionPlan,
-            taxPrice: tax,
-            totalPrice: grandTotal,
-            shippingAddress: orderType === 'Delivery' ? { address } : undefined,
-            deliveryDistance: orderType === 'Delivery' ? actualDistance : undefined,
-            deliveryCharge: orderType === 'Delivery' ? calculatedDeliveryFee : undefined,
-            deliveryStatus: 'None'
-        };
-
-        const { data: createdOrder } = await api.post('/orders', orderData);
-
-        if (isOnlinePaid && createdOrder?._id) {
-            await api.put(`/orders/${createdOrder._id}/pay`, {
-                paymentMethod: orderData.paymentMethod,
-                taxPrice: tax,
-                totalPrice: grandTotal
-            });
-        }
-
-        toast.success("Order placed successfully!");
-        setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
-        if (typeof clearCart === 'function') clearCart();
+    const loadRazorpayCheckout = () => {
+        return new Promise((resolve) => {
+            if (typeof window !== 'undefined' && window.Razorpay) {
+                resolve(true);
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.async = true;
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
     };
+
+    const buildOrderPayload = (resolvedRestId) => ({
+        orderItems: cartItems.map(item => ({
+            name: item.name,
+            qty: item.quantity || item.qty || 1,
+            image: item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800',
+            price: item.price,
+            product: (item._id || item.id) && String(item._id || item.id).length === 24 ? String(item._id || item.id) : undefined
+        })),
+        orderType: orderType === 'Delivery' ? 'Delivery' : 'Self-Pickup',
+        serviceType: orderType === 'Delivery' ? 'Delivery' : 'Self-Pickup',
+        source: orderType === 'Delivery' ? 'Walk-in' : 'Self-Pickup',
+        restaurantId: resolvedRestId && resolvedRestId !== 'cart_rest' && /^[0-9a-fA-F]{24}$/.test(resolvedRestId) ? resolvedRestId : undefined,
+        branchId: branchId || undefined,
+        paymentMethod: paymentMethod === 'Cash on Delivery'
+            ? 'Cash on Delivery'
+            : paymentMethod === 'Wallet'
+                ? 'Wallet'
+                : `Razorpay ${paymentMethod}`,
+        subscriptionPlan,
+        promoCode: appliedOffer?.code || undefined,
+        taxPrice: tax,
+        totalPrice: Number(grandTotal.toFixed(2)),
+        shippingAddress: orderType === 'Delivery' ? { address } : undefined,
+        deliveryDistance: orderType === 'Delivery' ? actualDistance : undefined,
+        deliveryCharge: orderType === 'Delivery' ? calculatedDeliveryFee : undefined,
+        deliveryStatus: 'None',
+        isPaid: false
+    });
 
     const handlePlaceOrder = async (e) => {
         if (e && e.preventDefault) e.preventDefault();
-        
+        if (isPlacingOrder) return;
+
         let targetRestaurantId = selectedRestaurantId || restaurantId || (targetResId && targetResId !== 'cart_rest' ? targetResId : '');
         if (!targetRestaurantId && restaurantsList.length > 0) {
             targetRestaurantId = restaurantsList[0]._id;
@@ -395,18 +447,129 @@ const Checkout = () => {
             }
         }
 
-        if (paymentMethod === 'UPI' && upiMethod === 'ID' && !upiId.trim()) {
-            toast.error('Please enter your UPI ID or switch to QR Scanner.');
+        const orderPayload = buildOrderPayload(targetRestaurantId);
+
+        // Wallet payment flow (authoritative atomic deduction on backend)
+        if (paymentMethod === 'Wallet') {
+            if (walletBalance < grandTotal) {
+                toast.error(`Insufficient wallet balance (Available: ₹${walletBalance.toFixed(2)}, Required: ₹${grandTotal.toFixed(2)}). Please add funds or choose another payment method.`);
+                return;
+            }
+            setIsPlacingOrder(true);
+            try {
+                const { data: createdOrder } = await api.post('/orders', orderPayload);
+                if (typeof refreshProfile === 'function') {
+                    refreshProfile().then((fresh) => {
+                        if (fresh && typeof updateUser === 'function') updateUser(fresh);
+                    }).catch(() => {});
+                }
+                toast.success('Paid via FoodNest Wallet & order confirmed!');
+                setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
+                if (typeof clearCart === 'function') clearCart();
+            } catch (error) {
+                console.error('Wallet Order failed:', error);
+                toast.error(error.response?.data?.message || error.message || 'Wallet payment failed.');
+            } finally {
+                setIsPlacingOrder(false);
+            }
             return;
         }
 
+        // Cash on Delivery flow
+        if (paymentMethod === 'Cash on Delivery') {
+            setIsPlacingOrder(true);
+            try {
+                const { data: createdOrder } = await api.post('/orders', orderPayload);
+                toast.success('Order placed with Cash on Delivery!');
+                setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
+                if (typeof clearCart === 'function') clearCart();
+            } catch (error) {
+                console.error('COD Order failed:', error);
+                toast.error(error.response?.data?.message || error.message || 'Failed to place order.');
+            } finally {
+                setIsPlacingOrder(false);
+            }
+            return;
+        }
+
+        // Online Gateway (Razorpay: UPI, Card, NetBanking, Wallets)
         setIsPlacingOrder(true);
         try {
-            await finalizeOrderSubmission(targetRestaurantId);
+            const { data: rzpOrderData } = await api.post('/orders/razorpay-order', {
+                amount: Number(grandTotal.toFixed(2)),
+                currency: 'INR',
+                restaurantId: targetRestaurantId
+            });
+
+            const sdkLoaded = await loadRazorpayCheckout();
+            if (!sdkLoaded || !window.Razorpay) {
+                toast.error('Unable to load Razorpay payment gateway. Please check your internet connection.');
+                setIsPlacingOrder(false);
+                return;
+            }
+
+            let paymentHandled = false;
+            const options = {
+                key: rzpOrderData.keyId,
+                amount: rzpOrderData.amountPaise,
+                currency: rzpOrderData.currency || 'INR',
+                name: 'FoodNest',
+                description: `${selectedRestaurantName || 'Restaurant'} - ${orderType} Order`,
+                order_id: rzpOrderData.orderId,
+                prefill: {
+                    name: user?.name || '',
+                    email: user?.email || '',
+                    contact: user?.phoneNumber || ''
+                },
+                theme: { color: '#EA580C' },
+                handler: async (rzpResponse) => {
+                    if (paymentHandled) return;
+                    paymentHandled = true;
+                    try {
+                        const { data: createdOrder } = await api.post('/orders', orderPayload);
+                        const verifyRes = await api.post('/orders/razorpay-verify', {
+                            razorpay_order_id: rzpResponse.razorpay_order_id,
+                            razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                            razorpay_signature: rzpResponse.razorpay_signature,
+                            orderId: createdOrder._id,
+                            paymentMethod: `Razorpay ${paymentMethod}`,
+                            expectedAmount: Number(grandTotal.toFixed(2))
+                        });
+                        if (verifyRes.data?.success) {
+                            toast.success('Payment verified and order confirmed!');
+                            setOrderPlaced(createdOrder._id);
+                            if (typeof clearCart === 'function') clearCart();
+                        } else {
+                            toast.error('Payment signature verification failed.');
+                        }
+                    } catch (verifyErr) {
+                        console.error('Payment verification error:', verifyErr);
+                        toast.error(verifyErr.response?.data?.message || 'Payment verification failed. Contact support if debited.');
+                    } finally {
+                        setIsPlacingOrder(false);
+                    }
+                },
+                modal: {
+                    ondismiss: () => {
+                        if (!paymentHandled) {
+                            toast('Payment cancelled. No order was placed.', { icon: '⚠️' });
+                            setIsPlacingOrder(false);
+                        }
+                    }
+                }
+            };
+
+            const rzp = new window.Razorpay(options);
+            rzp.on('payment.failed', (resp) => {
+                paymentHandled = true;
+                toast.error(resp?.error?.description || 'Payment failed. Please try another method.');
+                setIsPlacingOrder(false);
+            });
+            rzp.open();
         } catch (error) {
-            console.error('Order failed:', error);
-            toast.error(error.response?.data?.message || error.message || 'Failed to place order.');
-        } finally {
+            console.error('Razorpay init error:', error);
+            const msg = error.response?.data?.message || error.message || 'Payment gateway unavailable.';
+            toast.error(msg, { duration: 5000 });
             setIsPlacingOrder(false);
         }
     };
@@ -572,7 +735,10 @@ const Checkout = () => {
                                         required={orderType === 'Delivery'}
                                         rows="3"
                                         value={address}
-                                        onChange={(e) => setAddress(e.target.value)}
+                                        onChange={(e) => {
+                                            setHasEditedAddress(true);
+                                            setAddress(e.target.value);
+                                        }}
                                         placeholder="Enter your complete delivery address with landmark details..."
                                         className="w-full p-4 bg-gray-50 border border-gray-250 rounded-2xl text-sm focus:outline-none focus:border-orange-500 focus:bg-white transition-all text-gray-900 resize-none font-semibold"
                                     ></textarea>
@@ -769,16 +935,48 @@ const Checkout = () => {
                                 </div>
                             )}
 
-                            {paymentMethod === 'Card' && (
+                            {paymentMethod === 'Wallet' && (
+                                <div className={`p-6 rounded-2xl border animate-in fade-in slide-in-from-top-4 duration-300 space-y-3 text-left ${
+                                    walletBalance >= grandTotal ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'
+                                }`}>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5">
+                                            <Wallet size={20} className={walletBalance >= grandTotal ? 'text-emerald-600' : 'text-rose-600'} />
+                                            <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                                                FoodNest Wallet
+                                            </span>
+                                        </div>
+                                        <span className={`text-sm font-black ${walletBalance >= grandTotal ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                            Balance: ₹{walletBalance.toFixed(2)}
+                                        </span>
+                                    </div>
+                                    {walletBalance >= grandTotal ? (
+                                        <p className="text-xs text-emerald-800 leading-relaxed font-medium">
+                                            <strong>₹{grandTotal.toFixed(2)}</strong> will be securely deducted from your FoodNest Wallet upon placing the order. Remaining balance: <strong>₹{(walletBalance - grandTotal).toFixed(2)}</strong>.
+                                        </p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            <p className="text-xs text-rose-700 leading-relaxed font-bold">
+                                                Insufficient wallet balance. You need ₹{(grandTotal - walletBalance).toFixed(2)} more to pay with your wallet.
+                                            </p>
+                                            <Link to="/profile?tab=wallet" className="inline-flex items-center gap-1 text-xs font-black text-orange-600 hover:underline">
+                                                Add Funds to Wallet <ArrowRight size={13} />
+                                            </Link>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {(paymentMethod === 'Card' || paymentMethod === 'NetBanking') && (
                                 <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 animate-in fade-in slide-in-from-top-4 duration-300 space-y-3 text-left">
                                     <div className="flex items-center gap-2.5">
                                         <CreditCard size={20} className="text-orange-600 shrink-0" />
                                         <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
-                                            Card Checkout
+                                            Razorpay Secure {paymentMethod} Checkout
                                         </span>
                                     </div>
                                     <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                                        Click <strong>Place Order</strong> to confirm card payment of <strong>₹{grandTotal.toFixed(2)}</strong> securely.
+                                        Click <strong>Place Order</strong> to pay <strong>₹{grandTotal.toFixed(2)}</strong> securely via Razorpay ({paymentMethod}). Your order will be confirmed only after gateway signature verification.
                                     </p>
                                 </div>
                             )}

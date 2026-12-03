@@ -7,6 +7,7 @@ import Notification from '../models/Notification.js';
 import {
     applyPaidSubscriptionActivation,
     DEFAULT_PLAN_CATALOG,
+    ensureDefaultPlansSeeded,
     resolvePlanPrice
 } from '../utils/subscriptionHelper.js';
 import { broadcastToRestaurant } from '../config/websocket.js';
@@ -22,6 +23,7 @@ export const getPublicPlans = async (req, res) => {
         if (mongoose.connection.readyState !== 1) {
             return res.json(getPublicFallbackPlans());
         }
+        await ensureDefaultPlansSeeded();
         const plans = await Plan.find({ isActive: { $ne: false } }).sort({ monthlyPrice: 1, createdAt: 1 }).maxTimeMS(3000).lean();
         if (!plans || plans.length === 0) {
             return res.json(getPublicFallbackPlans());

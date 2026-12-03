@@ -337,6 +337,14 @@ export const createExpense = async (req, res) => {
     } = req.body;
 
     try {
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
         const restaurantId = await getUserRestaurantId(req.user);
         const targetBranchId = branchId || req.user.branchId;
 
@@ -410,6 +418,14 @@ export const createExpense = async (req, res) => {
 // @access  Private
 export const updateExpense = async (req, res) => {
     try {
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
         const restaurantId = await getUserRestaurantId(req.user);
         const expense = await Expense.findById(req.params.id);
 
@@ -426,6 +442,15 @@ export const updateExpense = async (req, res) => {
             paymentStatus, paidAmount, paymentMethod, isRecurring, recurringFrequency,
             notes, branchId
         } = req.body;
+
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
 
         if (title !== undefined) expense.title = title.trim();
         if (description !== undefined) expense.description = description.trim();
@@ -473,6 +498,14 @@ export const recordExpensePayment = async (req, res) => {
     const { amount, paymentMethod, reference, paymentReference, notes, paidDate, penaltyAmount } = req.body;
 
     try {
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
         const restaurantId = await getUserRestaurantId(req.user);
         const expense = await Expense.findById(req.params.id);
 
@@ -556,6 +589,14 @@ export const generateRecurringBills = async (req, res) => {
     const { billingMonth, billingYear, targetBillingPeriod, branchId } = req.body;
 
     try {
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
         const restaurantId = await getUserRestaurantId(req.user);
         const now = new Date();
         const m = billingMonth !== undefined ? parseInt(billingMonth) : now.getMonth() + 1;
@@ -687,6 +728,14 @@ export const generateRecurringBills = async (req, res) => {
 // @access  Private
 export const deleteExpense = async (req, res) => {
     try {
+        if (date) {
+            const parsedDate = new Date(date);
+            const endOfToday = new Date();
+            endOfToday.setHours(23, 59, 59, 999);
+            if (!isNaN(parsedDate.getTime()) && parsedDate > endOfToday) {
+                return res.status(400).json({ message: 'Expense date cannot be in the future.' });
+            }
+        }
         const restaurantId = await getUserRestaurantId(req.user);
         const expense = await Expense.findById(req.params.id);
 

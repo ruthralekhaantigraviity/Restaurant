@@ -261,8 +261,12 @@ const ManagerExpenses = () => {
                                 <input
                                     type="date"
                                     required
+                                    max={new Date().toLocaleDateString('en-CA')}
                                     value={formData.date}
-                                    onChange={(e) => setFormData({...formData, date: e.target.value})}
+                                    onChange={(e) => {
+                                        const maxToday = new Date().toLocaleDateString('en-CA');
+                                        setFormData({...formData, date: e.target.value > maxToday ? maxToday : e.target.value});
+                                    }}
                                     className="w-full px-4 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium"
                                 />
                             </div>

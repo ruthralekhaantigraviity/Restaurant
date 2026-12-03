@@ -10,7 +10,6 @@ export const isMobileApp = () => {
         window.Capacitor?.isNativePlatform?.() ||
         window.location.protocol === 'capacitor:' ||
         window.location.protocol === 'ionic:' ||
-        (window.location.hostname === 'localhost' && window.Capacitor) ||
         window.location.search.includes('mobile_app=true') ||
         localStorage.getItem('foodnest_force_mobile_app') === 'true'
     );

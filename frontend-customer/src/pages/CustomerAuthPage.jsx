@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Eye, EyeOff, UtensilsCrossed, ArrowRight, Mail, Lock, User as UserIcon, Tag, AlertCircle, Phone, X, ShoppingBag, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, UtensilsCrossed, ArrowRight, Mail, Lock, User as UserIcon, Tag, AlertCircle, Phone, X, ShoppingBag, CheckCircle2, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { isMobileApp } from '../utils/platformHelper';
+import { saveUserLocation } from '../utils/locationHelper';
 
 const REMEMBERED_EMAIL_KEY = 'restosys_customer_remembered_email';
 
@@ -32,9 +33,6 @@ const CustomerAuthPage = () => {
     const [loading, setLoading] = useState(false);
     const [authError, setAuthError] = useState('');
 
-    const [activeServer, setActiveServer] = useState(() => {
-        return localStorage.getItem('foodnest_api_url') || sessionStorage.getItem('foodnest_api_failover') || 'https://restaurant-1-7400.onrender.com/api';
-    });
     const [rememberMe, setRememberMe] = useState(() => {
         return Boolean(localStorage.getItem(REMEMBERED_EMAIL_KEY));
     });
@@ -55,7 +53,23 @@ const CustomerAuthPage = () => {
         }
     }, [user, navigate]);
 
-    const { register, handleSubmit, watch, setValue, formState: { errors }, reset } = useForm();
+    const { register, handleSubmit, watch, setValue, formState: { errors }, reset } = useForm({ mode: 'onChange' });
+    const watchedPassword = watch('password') || '';
+    const passwordChecks = {
+        length: watchedPassword.length >= 8,
+        upper: /[A-Z]/.test(watchedPassword),
+        lower: /[a-z]/.test(watchedPassword),
+        number: /\d/.test(watchedPassword),
+        special: /[^A-Za-z0-9]/.test(watchedPassword),
+    };
+    const passedChecksCount = Object.values(passwordChecks).filter(Boolean).length;
+    const passwordStrength = !watchedPassword
+        ? null
+        : passedChecksCount <= 2
+            ? { label: 'Weak', color: 'text-red-600', bar: 'bg-red-500 w-1/3' }
+            : passedChecksCount <= 4
+                ? { label: 'Medium', color: 'text-amber-600', bar: 'bg-amber-500 w-2/3' }
+                : { label: 'Strong', color: 'text-emerald-600', bar: 'bg-emerald-500 w-full' };
 
     // Populate remembered email on initial load or mode switch
     useEffect(() => {
@@ -81,7 +95,13 @@ const CustomerAuthPage = () => {
                 }
             }
         } else {
-            result = await registerUser(data.name, data.email, data.password, 'Customer', data.phoneNumber);
+            let cleanPhone = String(data.phoneNumber || '').replace(/\D/g, '');
+            if (cleanPhone.length === 12 && cleanPhone.startsWith('91')) cleanPhone = cleanPhone.slice(2);
+            if (cleanPhone.length === 11 && cleanPhone.startsWith('0')) cleanPhone = cleanPhone.slice(1);
+            result = await registerUser(data.name.trim(), data.email.trim(), data.password, 'Customer', cleanPhone, (data.address || '').trim());
+            if (result.success && data.address?.trim()) {
+                saveUserLocation(data.address.trim());
+            }
         }
 
         setLoading(false);
@@ -144,9 +164,9 @@ const CustomerAuthPage = () => {
     };
 
     return (
-        <div className="min-h-[100dvh] relative flex flex-col items-center justify-center p-3.5 sm:p-6 font-sans bg-gradient-to-br from-orange-50/50 via-slate-50 to-orange-100/40 auth-page overflow-y-auto">
+        <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden relative flex flex-col items-center justify-center px-3.5 py-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:p-6 font-sans bg-gradient-to-br from-orange-50/50 via-slate-50 to-orange-100/40 auth-page overflow-y-auto">
             {/* Full screen background */}
-            <div className="absolute inset-0 z-0">
+            <div className="fixed inset-0 z-0 pointer-events-none">
                 <img
                     src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=2000&auto=format&fit=crop"
                     alt="Restaurant ambiance"
@@ -156,10 +176,10 @@ const CustomerAuthPage = () => {
             </div>
 
             {/* Glass Card */}
-            <div className="relative z-10 w-full max-w-[420px] bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-100 my-auto animate-in zoom-in-95 duration-200">
+            <div className="relative z-10 w-full max-w-[400px] sm:max-w-[420px] bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-gray-100 my-auto animate-in zoom-in-95 duration-200">
 
                 {/* Branding Header */}
-                <div className="bg-gradient-to-br from-orange-500 to-orange-600 px-5 py-6 sm:px-8 sm:py-7 text-center relative overflow-hidden">
+                <div className="bg-gradient-to-br from-orange-500 to-orange-600 px-4 py-5 sm:px-8 sm:py-7 text-center relative overflow-hidden">
                     <div className="absolute top-0 left-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -translate-x-1/2 -translate-y-1/2"></div>
                     <div className="absolute bottom-0 right-0 w-40 h-40 bg-orange-900/20 rounded-full blur-2xl translate-x-1/3 translate-y-1/3"></div>
 
@@ -168,23 +188,23 @@ const CustomerAuthPage = () => {
                             <X size={20} />
                         </Link>
                     )}
-                    <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white font-extrabold text-[10px] uppercase tracking-wider mb-2.5 relative z-10">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white font-extrabold text-[10px] uppercase tracking-wider mb-2 relative z-10">
                         <ShoppingBag size={12} /> {isMobile ? "FoodNest Delivery App" : "Customer Portal • Food Ordering"}
                     </div>
 
                     <div className="inline-flex items-center justify-center gap-2 mb-0.5 relative z-10 w-full">
-                        <div className="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
-                            <UtensilsCrossed size={24} className="text-white" />
+                        <div className="bg-white/20 p-1.5 sm:p-2 rounded-xl backdrop-blur-sm shrink-0">
+                            <UtensilsCrossed size={22} className="text-white sm:w-6 sm:h-6" />
                         </div>
                         <span className="text-2xl sm:text-3xl font-black text-white tracking-tight" style={{ fontFamily: 'Poppins, sans-serif' }}>FoodNest</span>
                     </div>
-                    <p className="text-orange-50 text-[11px] sm:text-xs font-semibold relative z-10 opacity-95">
+                    <p className="text-orange-50 text-[11px] sm:text-xs font-semibold relative z-10 opacity-95 px-2">
                         {mode === 'login' ? 'Log in to place food orders & track deliveries' : 'Create an account to start ordering food'}
                     </p>
                 </div>
 
                 {/* Main Content */}
-                <div className="p-5 sm:p-7 bg-white auth-form-container">
+                <div className="p-4 sm:p-7 bg-white auth-form-container">
                     {/* Tabs: Login and Sign Up */}
                     <div className="flex bg-gray-100/90 p-1.5 rounded-2xl mb-5 relative">
                         <div
@@ -223,8 +243,29 @@ const CustomerAuthPage = () => {
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder="Full Name"
-                                        {...register('name', { required: 'Name is required' })}
+                                        maxLength={20}
+                                        placeholder="Full Name (starts with capital letter)"
+                                        {...register('name', {
+                                            required: 'Full name is required',
+                                            minLength: { value: 2, message: 'Full name must be at least 2 characters' },
+                                            maxLength: { value: 20, message: 'Full name cannot exceed 20 characters' },
+                                            validate: (val) => {
+                                                const trimmed = String(val || '').trim();
+                                                if (/\d/.test(trimmed)) return 'Name cannot contain numeric characters';
+                                                if (trimmed.length > 20) return 'Full name cannot exceed 20 characters';
+                                                if (!/^\p{Lu}/u.test(trimmed)) return 'Full name must start with a capital letter';
+                                                if (!/^(?=.*\p{L})[\p{L}\s.'-]+$/u.test(trimmed)) return 'Please enter a valid alphabetic name';
+                                                return true;
+                                            }
+                                        })}
+                                        onKeyDown={(e) => {
+                                            if (e.key && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                                                e.preventDefault();
+                                            }
+                                        }}
+                                        onInput={(e) => {
+                                            e.target.value = e.target.value.replace(/[0-9]/g, '');
+                                        }}
                                         className={`w-full pl-11 pr-4 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.name ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                                     />
                                 </div>
@@ -232,16 +273,21 @@ const CustomerAuthPage = () => {
                             </div>
                         )}
 
-                        {/* Email */}
+                        {/* Email (Login accepts Email or Mobile; Register accepts Email strictly so Phone is never duplicated) */}
                         <div>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-orange-500 transition-colors">
                                     <Mail size={18} />
                                 </div>
                                 <input
-                                    type="text"
-                                    placeholder="Email or Mobile Number"
-                                    {...register('email', { required: 'Email or Mobile number is required' })}
+                                    type={mode === 'register' ? 'email' : 'text'}
+                                    placeholder={mode === 'register' ? 'Email Address' : 'Email or Mobile Number'}
+                                    {...register('email', {
+                                        required: mode === 'register' ? 'Email address is required' : 'Email or Mobile number is required',
+                                        ...(mode === 'register' ? {
+                                            pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Please enter a valid email address' }
+                                        } : {})
+                                    })}
                                     className={`w-full pl-11 pr-4 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.email ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                                 />
                             </div>
@@ -257,12 +303,23 @@ const CustomerAuthPage = () => {
                                     </div>
                                     <input
                                         type="tel"
-                                        placeholder="Mobile Number (10 digits)"
+                                        inputMode="numeric"
+                                        placeholder="Mobile Number (10 digits, e.g. 9876543210)"
                                         {...register('phoneNumber', {
                                             required: 'Mobile number is required',
-                                            pattern: { value: /^[0-9]{10}$/, message: 'Phone number must be exactly 10 digits' }
+                                            validate: (val) => {
+                                                let digits = String(val || '').replace(/\D/g, '');
+                                                if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+                                                if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+                                                return /^[6-9]\d{9}$/.test(digits) || 'Enter a valid 10-digit Indian mobile number (starts with 6-9)';
+                                            }
                                         })}
-                                        onInput={(e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 10); }}
+                                        onInput={(e) => {
+                                            let raw = e.target.value.replace(/[^\d+]/g, '');
+                                            if (raw.startsWith('+91')) raw = raw.slice(0, 13);
+                                            else raw = raw.replace(/\D/g, '').slice(0, 12);
+                                            e.target.value = raw;
+                                        }}
                                         className={`w-full pl-11 pr-4 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.phoneNumber ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                                     />
                                 </div>
@@ -270,18 +327,49 @@ const CustomerAuthPage = () => {
                             </div>
                         )}
 
-                        {/* Role selector removed for customers */}
+                        {/* Delivery Address - Register only */}
+                        {mode === 'register' && (
+                            <div>
+                                <div className="relative group">
+                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-orange-500 transition-colors">
+                                        <MapPin size={18} />
+                                    </div>
+                                    <input
+                                        type="text"
+                                        placeholder="Delivery Address (Area, Street, City)"
+                                        {...register('address', {
+                                            required: 'Delivery address is required',
+                                            minLength: { value: 5, message: 'Please enter a complete delivery address' }
+                                        })}
+                                        className={`w-full pl-11 pr-4 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.address ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
+                                    />
+                                </div>
+                                {errors.address && <p className="text-red-500 text-xs mt-1.5 ml-1 font-medium">{errors.address.message}</p>}
+                            </div>
+                        )}
 
                         {/* Password */}
-                        <div>
+                        <div className="space-y-2">
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-orange-500 transition-colors">
                                     <Lock size={18} />
                                 </div>
                                 <input
                                     type={showPassword ? 'text' : 'password'}
-                                    placeholder="Password"
-                                    {...register('password', { required: 'Password is required' })}
+                                    placeholder={mode === 'register' ? 'Password (min 8 characters)' : 'Password'}
+                                    {...register('password', {
+                                        required: 'Password is required',
+                                        ...(mode === 'register' ? {
+                                            validate: (val) => {
+                                                const p = String(val || '');
+                                                if (p.length < 8) return 'Password must be at least 8 characters';
+                                                if (!/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/\d/.test(p) || !/[^A-Za-z0-9]/.test(p)) {
+                                                    return 'Include uppercase, lowercase, number, and special character';
+                                                }
+                                                return true;
+                                            }
+                                        } : {})
+                                    })}
                                     className={`w-full pl-11 pr-11 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.password ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
                                 />
                                 <button
@@ -292,7 +380,36 @@ const CustomerAuthPage = () => {
                                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                 </button>
                             </div>
-                            {errors.password && <p className="text-red-500 text-xs mt-1.5 ml-1 font-medium">{errors.password.message}</p>}
+                            {errors.password && <p className="text-red-500 text-xs ml-1 font-medium">{errors.password.message}</p>}
+
+                            {mode === 'register' && watchedPassword.length > 0 && passwordStrength && (
+                                <div className="p-2.5 bg-gray-50 border border-gray-200/80 rounded-xl space-y-1.5">
+                                    <div className="flex items-center justify-between text-[11px] font-bold">
+                                        <span className="text-gray-500">Password Strength</span>
+                                        <span className={passwordStrength.color}>{passwordStrength.label}</span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                        <div className={`h-full rounded-full transition-all duration-300 ${passwordStrength.bar}`} />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-semibold">
+                                        <span className={passwordChecks.length ? 'text-emerald-600' : 'text-gray-400'}>
+                                            {passwordChecks.length ? '✓' : '○'} Min 8 chars
+                                        </span>
+                                        <span className={passwordChecks.upper ? 'text-emerald-600' : 'text-gray-400'}>
+                                            {passwordChecks.upper ? '✓' : '○'} Uppercase
+                                        </span>
+                                        <span className={passwordChecks.lower ? 'text-emerald-600' : 'text-gray-400'}>
+                                            {passwordChecks.lower ? '✓' : '○'} Lowercase
+                                        </span>
+                                        <span className={passwordChecks.number ? 'text-emerald-600' : 'text-gray-400'}>
+                                            {passwordChecks.number ? '✓' : '○'} Number
+                                        </span>
+                                        <span className={`col-span-2 ${passwordChecks.special ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                            {passwordChecks.special ? '✓' : '○'} Special character (!@#$%^&*)
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Confirm Password - Register only */}
@@ -307,6 +424,7 @@ const CustomerAuthPage = () => {
                                         placeholder="Confirm Password"
                                         {...register('confirmPassword', {
                                             required: 'Please confirm password',
+                                            deps: ['password'],
                                             validate: val => val === watch('password') || 'Passwords do not match'
                                         })}
                                         className={`w-full pl-11 pr-11 py-3.5 bg-gray-50 border rounded-xl text-sm outline-none transition-all ${errors.confirmPassword ? 'border-red-400 focus:ring-4 focus:ring-red-100' : 'border-gray-200 hover:border-gray-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100'}`}
@@ -325,11 +443,11 @@ const CustomerAuthPage = () => {
 
                         {/* Extras for Login: Remember Me & Forgot Password */}
                         {mode === 'login' && (
-                            <div className="flex items-center justify-between pt-1 pb-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 pb-2">
                                 <label className="flex items-center gap-2 cursor-pointer group select-none">
                                     <div
                                         onClick={() => setRememberMe(!rememberMe)}
-                                        className={`w-4 h-4 rounded border flex items-center justify-center transition-all cursor-pointer ${rememberMe
+                                        className={`w-4 h-4 rounded border flex items-center justify-center transition-all cursor-pointer shrink-0 ${rememberMe
                                             ? 'bg-orange-500 border-orange-500 text-white shadow-sm'
                                             : 'bg-white border-gray-300 hover:border-gray-400'
                                             }`}
@@ -342,7 +460,7 @@ const CustomerAuthPage = () => {
                                     </div>
                                     <span
                                         onClick={() => setRememberMe(!rememberMe)}
-                                        className="text-sm font-medium text-gray-600 group-hover:text-gray-900 transition-colors cursor-pointer"
+                                        className="text-xs sm:text-sm font-medium text-gray-600 group-hover:text-gray-900 transition-colors cursor-pointer"
                                     >
                                         Remember me
                                     </span>
@@ -350,7 +468,7 @@ const CustomerAuthPage = () => {
                                 <button
                                     type="button"
                                     onClick={openForgotPasswordModal}
-                                    className="text-sm font-bold text-orange-600 hover:text-orange-500 transition-colors cursor-pointer"
+                                    className="text-xs sm:text-sm font-bold text-orange-600 hover:text-orange-500 transition-colors cursor-pointer"
                                 >
                                     Forgot Password?
                                 </button>
@@ -380,27 +498,6 @@ const CustomerAuthPage = () => {
                             )}
                         </button>
                     </form>
-
-                    {/* Server status & switcher for mobile connectivity */}
-                    <div className="mt-5 pt-3.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-                        <span className="flex items-center gap-1.5 font-medium">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span>Server: <strong className="text-gray-800">{activeServer.includes('172.18.') ? 'Local Wi-Fi' : 'Cloud (Live)'}</strong></span>
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const nextUrl = activeServer.includes('172.18.') ? 'https://restaurant-1-7400.onrender.com/api' : 'http://172.18.251.101:5000/api';
-                                localStorage.setItem('foodnest_api_url', nextUrl);
-                                sessionStorage.removeItem('foodnest_api_failover');
-                                setActiveServer(nextUrl);
-                                toast.success(`Switched backend to ${nextUrl.includes('172.18.') ? 'Local Wi-Fi Server (172.18.251.101:5000)' : 'Cloud Server (Live)'}`);
-                            }}
-                            className="text-orange-600 font-bold hover:underline cursor-pointer"
-                        >
-                            Switch Server
-                        </button>
-                    </div>
                 </div>
             </div>
 

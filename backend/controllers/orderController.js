@@ -164,13 +164,15 @@ export const addOrderItems = async (req, res) => {
             longitude: Number(restCoords.longitude) || 80.2090
         };
 
-        // Enforce strict delivery radius validation for Delivery orders
+        // Enforce strict delivery radius validation & compute delivery fee for Delivery orders
+        let serverDeliveryDistance = 0;
+        let serverDeliveryCharge = 0;
         if (orderType === 'Delivery') {
             if (restDeliverySettings.enabled === false) {
                 return res.status(400).json({ message: 'Delivery is currently disabled by this restaurant.' });
             }
 
-            const maxRadiusKm = restDeliverySettings.radius || 5;
+            const maxRadiusKm = Number(restDeliverySettings.radius || 5);
 
             // Haversine Distance Formula in KM
             const R = 6371; // Earth's radius in km
@@ -185,9 +187,23 @@ export const addOrderItems = async (req, res) => {
 
             if (calculatedDistanceKm > maxRadiusKm) {
                 return res.status(400).json({
-                    message: `Order cannot be placed: Delivery location (${calculatedDistanceKm} km) exceeds the maximum allowed delivery radius of ${maxRadiusKm} km set by the restaurant.`
+                    message: `Out of delivery area: Delivery location (${calculatedDistanceKm} km) exceeds the maximum allowed delivery radius of ${maxRadiusKm} km set by the restaurant.`
                 });
             }
+
+            serverDeliveryDistance = calculatedDistanceKm;
+            const baseFee = Number(restDeliverySettings.baseFee ?? 30);
+            const freeRadius = Number(restDeliverySettings.freeRadius ?? 2);
+            const perKmCharge = Number(restDeliverySettings.perKmCharge ?? 10);
+            const itemsSubtotal = orderItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.qty || it.quantity) || 1)), 0);
+            let computedFee = baseFee;
+            if (calculatedDistanceKm > freeRadius) {
+                computedFee += Number(((calculatedDistanceKm - freeRadius) * perKmCharge).toFixed(2));
+            }
+            if (restDeliverySettings.minOrderAmountForFreeDelivery && itemsSubtotal >= restDeliverySettings.minOrderAmountForFreeDelivery) {
+                computedFee = 0;
+            }
+            serverDeliveryCharge = Number(computedFee.toFixed(2));
         }
 
         const deliveryOtp = (orderType === 'Delivery')
@@ -252,9 +268,87 @@ export const addOrderItems = async (req, res) => {
             ? new Date(req.body.estimatedReadyTime)
             : new Date(Date.now() + finalPrepMinutes * 60 * 1000);
 
+        const promoCode = req.body.promoCode ? String(req.body.promoCode).trim().toUpperCase() : '';
+        if (promoCode) {
+            const Offer = (await import('../models/Offer.js')).default;
+            const offerDoc = await Offer.findOne({ code: promoCode }).lean();
+            if (offerDoc) {
+                if (offerDoc.isActive === false) {
+                    return res.status(400).json({ message: 'Promo code is inactive.' });
+                }
+                if (offerDoc.expiresAt && new Date(offerDoc.expiresAt) < new Date()) {
+                    return res.status(400).json({ message: 'Promo code has expired.' });
+                }
+                if (offerDoc.newCustomerOnly) {
+                    if (!req.user || !req.user._id) {
+                        return res.status(401).json({ message: 'Please sign in to redeem a new customer offer.' });
+                    }
+                    const priorOrders = await Order.countDocuments({
+                        user: req.user._id,
+                        status: { $nin: ['Cancelled', 'Refunded'] }
+                    });
+                    if (priorOrders > 0) {
+                        return res.status(403).json({ message: 'This offer is valid for one use per new customer only.' });
+                    }
+                }
+                const claimFilter = {
+                    _id: offerDoc._id,
+                    isActive: { $ne: false },
+                    ...(offerDoc.usageLimit > 0 ? { usedCount: { $lt: offerDoc.usageLimit } } : {}),
+                    ...(offerDoc.newCustomerOnly && req.user?._id ? { redeemedByUsers: { $ne: req.user._id } } : {})
+                };
+                const claimUpdate = {
+                    $inc: { usedCount: 1 },
+                    ...(req.user?._id ? { $addToSet: { redeemedByUsers: req.user._id } } : {})
+                };
+                const claimed = await Offer.findOneAndUpdate(claimFilter, claimUpdate, { new: true });
+                if (!claimed) {
+                    return res.status(400).json({
+                        message: offerDoc.newCustomerOnly
+                            ? 'This offer has already been redeemed or is no longer eligible for your account.'
+                            : 'Promo code usage limit reached.'
+                    });
+                }
+            }
+        }
+
+        const isWalletMethod = lowerMethod === 'wallet' || lowerMethod === 'foodnest wallet';
         const isCashMethod = ['cash on delivery', 'cash', 'pay at counter', 'cod'].some(m =>
             String(paymentMethod || '').toLowerCase().includes(m)
         );
+        const walletChargeAmount = Number((Number(totalPrice) || 0).toFixed(2));
+        let walletDeductedUserId = null;
+
+        if (isWalletMethod) {
+            if (!req.user || !req.user._id) {
+                return res.status(401).json({ message: 'Please sign in to pay using your FoodNest Wallet.' });
+            }
+            if (walletChargeAmount <= 0) {
+                return res.status(400).json({ message: 'Invalid order total for wallet payment.' });
+            }
+            const walletTx = {
+                id: `tx-${Date.now()}`,
+                description: `Order Payment (${targetRestaurant.name || 'FoodNest'})`,
+                date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+                ref: `ORD-${Date.now().toString().slice(-6)}`,
+                amount: walletChargeAmount,
+                type: 'debit',
+                createdAt: new Date()
+            };
+            const debitedUser = await User.findOneAndUpdate(
+                { _id: req.user._id, walletBalance: { $gte: walletChargeAmount } },
+                {
+                    $inc: { walletBalance: -walletChargeAmount },
+                    $push: { walletTransactions: { $each: [walletTx], $position: 0 } }
+                },
+                { new: true }
+            );
+            if (!debitedUser) {
+                return res.status(400).json({ message: 'Insufficient wallet balance. Please add funds or choose another payment method.' });
+            }
+            walletDeductedUserId = req.user._id;
+        }
+
         const restaurantKitchenMode = targetRestaurant.kitchenMode || restConfig.orderKitchen?.kitchenMode || (restConfig.orderKitchen?.kdsEnabled === false ? 'KOT_ONLY' : 'KDS');
 
         const order = new Order({
@@ -269,13 +363,13 @@ export const addOrderItems = async (req, res) => {
             tableNumber,
             notes,
             source: finalSource,
-            paymentMethod,
+            paymentMethod: isWalletMethod ? 'Wallet' : paymentMethod,
             subscriptionPlan: subscriptionPlan || 'One-time Order',
             taxPrice: Number(taxPrice) || 0,
             totalPrice: Number(totalPrice) || 0,
             discountAmount: Number(req.body.discountAmount) || 0,
-            deliveryCharge: Number(req.body.deliveryCharge) || 0,
-            deliveryDistance: Number(req.body.deliveryDistance) || 0,
+            deliveryCharge: orderType === 'Delivery' ? serverDeliveryCharge : 0,
+            deliveryDistance: orderType === 'Delivery' ? serverDeliveryDistance : 0,
             tipAmount: finalTip,
             waiter: req.user?.role === 'Waiter' ? req.user._id : undefined,
             deliveryOtp,
@@ -285,8 +379,8 @@ export const addOrderItems = async (req, res) => {
             status: 'Pending', // Strictly force new order to Pending status
             kitchenMode: restaurantKitchenMode,
             deliveryStatus: 'None', // Strictly force None on creation until kitchen marks Ready for Pickup
-            isPaid: isCashMethod ? false : Boolean(isPaid),
-            paidAt: (!isCashMethod && isPaid) ? new Date() : null,
+            isPaid: isWalletMethod ? true : (isCashMethod ? false : Boolean(isPaid)),
+            paidAt: isWalletMethod ? new Date() : ((!isCashMethod && isPaid) ? new Date() : null),
             estimatedPrepMinutes: finalPrepMinutes,
             estimatedReadyTime: finalEstimatedReadyTime,
             statusHistory: [{
@@ -295,7 +389,31 @@ export const addOrderItems = async (req, res) => {
             }]
         });
 
-        const createdOrder = await order.save();
+        let createdOrder;
+        try {
+            createdOrder = await order.save();
+        } catch (saveErr) {
+            if (walletDeductedUserId) {
+                await User.findByIdAndUpdate(walletDeductedUserId, {
+                    $inc: { walletBalance: walletChargeAmount },
+                    $push: {
+                        walletTransactions: {
+                            $each: [{
+                                id: `tx-refund-${Date.now()}`,
+                                description: 'Wallet Refund (Order creation failed)',
+                                date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+                                ref: `RFD-${Date.now().toString().slice(-6)}`,
+                                amount: walletChargeAmount,
+                                type: 'credit',
+                                createdAt: new Date()
+                            }],
+                            $position: 0
+                        }
+                    }
+                }).catch(() => {});
+            }
+            throw saveErr;
+        }
 
         // Create verified Tip record if tip provided and enabled
         if (finalTip > 0) {
@@ -597,25 +715,30 @@ export const getOrders = async (req, res) => {
                 return res.json([]);
             }
 
-            // Branch scoping for staff: prioritize assigned branch, but allow viewing unassigned/all restaurant orders so chefs and staff never miss live tickets
-            if (req.user.role === 'BranchManager' || ['Chef', 'Waiter', 'Cashier'].includes(req.user.role) || req.user.branchId) {
-                let effectiveBranchId = req.query.branchId || req.user.branchId;
+            // Branch scoping: staff with an assigned branch are strictly locked to their branch;
+            // RestaurantAdmin/Admin can optionally filter by a branch belonging to their restaurant.
+            const isRestaurantOwnerOrAdmin = ['RestaurantAdmin', 'Admin', 'Owner'].includes(req.user.role);
+            if (!isRestaurantOwnerOrAdmin) {
+                let effectiveBranchId = req.user.branchId;
                 if (!effectiveBranchId && req.user.role === 'BranchManager') {
-                    const managedBranch = await Branch.findOne({ manager: req.user._id });
+                    const managedBranch = await Branch.findOne({ manager: req.user._id }).select('_id').lean();
                     if (managedBranch) {
                         effectiveBranchId = managedBranch._id;
                         req.user.branchId = managedBranch._id;
                     }
                 }
                 if (effectiveBranchId) {
-                    filter.$or = [
-                        { branchId: effectiveBranchId },
-                        { branchId: null },
-                        { branchId: { $exists: false } }
-                    ];
+                    filter.branchId = effectiveBranchId;
                 }
             } else if (req.query.branchId && mongoose.Types.ObjectId.isValid(req.query.branchId)) {
-                filter.branchId = req.query.branchId;
+                const ownedBranch = await Branch.findOne({
+                    _id: req.query.branchId,
+                    restaurantId: userRestaurantId
+                }).select('_id').lean();
+                if (!ownedBranch) {
+                    return res.status(403).json({ message: 'Not authorized to access orders for this branch' });
+                }
+                filter.branchId = ownedBranch._id;
             }
 
             // Exclude legacy seed orders for non-demo new admin accounts so new user dashboards start 100% fresh (0 orders)
@@ -1159,20 +1282,42 @@ export const createRazorpayCustomerOrder = async (req, res) => {
 // @access  Public / Customer
 export const verifyRazorpayCustomerPayment = async (req, res) => {
     try {
-        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId, paymentMethod } = req.body;
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId, paymentMethod, expectedAmount } = req.body;
 
         if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
             return res.status(400).json({ message: 'Missing Razorpay signature verification parameters.' });
         }
 
-        const { verifyRazorpaySignature } = await import('../utils/subscriptionHelper.js');
+        const { verifyRazorpaySignature, getRazorpayInstance } = await import('../utils/subscriptionHelper.js');
         if (!verifyRazorpaySignature({ orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature })) {
             return res.status(400).json({ message: 'Razorpay payment signature verification failed.' });
+        }
+
+        // Prevent duplicate payment processing
+        const existingPaidOrder = await Order.findOne({ 'paymentResult.id': razorpay_payment_id }).lean();
+        if (existingPaidOrder && (!orderId || String(existingPaidOrder._id) !== String(orderId))) {
+            return res.status(409).json({ message: 'This payment transaction has already been processed for another order.' });
         }
 
         if (orderId) {
             const order = await Order.findById(orderId);
             if (order) {
+                if (order.isPaid && order.paymentResult?.id === razorpay_payment_id) {
+                    return res.json({ success: true, message: 'Payment already verified for this order.', order });
+                }
+
+                // Verify paid amount matches order total via Razorpay API
+                try {
+                    const { instance } = getRazorpayInstance();
+                    const rzpOrder = await instance.orders.fetch(razorpay_order_id);
+                    const expectedPaise = Math.round((expectedAmount ?? order.totalPrice ?? 0) * 100);
+                    if (rzpOrder && rzpOrder.amount && Math.abs(rzpOrder.amount - expectedPaise) > 100) {
+                        return res.status(400).json({ message: 'Payment amount mismatch detected.' });
+                    }
+                } catch (fetchErr) {
+                    console.warn('Razorpay order amount fetch check notice:', fetchErr.message);
+                }
+
                 order.isPaid = true;
                 order.paidAt = new Date();
                 order.paymentMethod = paymentMethod || 'Razorpay UPI';

@@ -64,8 +64,15 @@ export const isLocalEnvironment = (hostname = '') => {
 export const getApiUrl = () => {
     // 1. Explicit user preference stored in storage
     if (typeof window !== 'undefined') {
-        const failover = sessionStorage.getItem('foodnest_api_failover');
-        if (failover) return failover;
+        if (isLocalEnvironment()) {
+            const staleFailover = sessionStorage.getItem('foodnest_api_failover');
+            if (staleFailover && staleFailover.includes('onrender.com')) {
+                sessionStorage.removeItem('foodnest_api_failover');
+            }
+        } else {
+            const failover = sessionStorage.getItem('foodnest_api_failover');
+            if (failover) return failover;
+        }
 
         const customUrl = localStorage.getItem('foodnest_api_url') || localStorage.getItem('restosys_api_url');
         if (customUrl) return customUrl;
@@ -133,14 +140,17 @@ api.interceptors.request.use(
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
+        if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+            return Promise.reject(error);
+        }
         const config = error.config;
         const status = error.response ? error.response.status : 0;
         const isTimeout = error.code === 'ECONNABORTED' || (error.message && error.message.toLowerCase().includes('timeout'));
         const isNetworkDown = !error.response || error.code === 'ERR_NETWORK' || isTimeout;
         const isColdStart = status === 502 || status === 503 || status === 504 || isNetworkDown;
 
-        // Auto failover on network drops or unreachable servers (e.g. mobile app or cloud cold starts)
-        if (config && (isNetworkDown || isTimeout) && !config._failoverAttempted) {
+        // Auto failover only in native mobile app builds (never hijack local web dev localhost:5000 to Render)
+        if (isNativeMobileApp() && config && (isNetworkDown || isTimeout) && !config._failoverAttempted) {
             config._failoverAttempted = true;
             const currentBase = config.baseURL || '';
             const alternateUrl = currentBase.includes('onrender.com') ? LOCAL_LAN_API_URL : PROD_API_URL;

@@ -90,7 +90,6 @@ h1, h2, h3, h4, h5, h6, button, input, select, textarea, table, th, td {
   margin-top: auto !important;
   margin-bottom: auto !important;
   max-height: calc(100dvh - 2rem) !important;
-  max-width: calc(100vw - 1.5rem);
   overflow-y: auto !important;
 }
 
@@ -545,6 +544,8 @@ input::-ms-clear {
 }
 
 /* Additional dark mode overrides for admin UI */
+html.dark header { background-color: rgba(15, 23, 42, 0.95) !important; border-color: #1e293b !important; color: #f1f5f9 !important; }
+.dark .bg-white\/95 { background-color: rgba(15,23,42,0.95) !important; }
 .dark .bg-white\/10 { background-color: rgba(30,41,59,0.1) !important; }
 .dark .bg-white\/20 { background-color: rgba(30,41,59,0.2) !important; }
 .dark .bg-white\/30 { background-color: rgba(30,41,59,0.3) !important; }

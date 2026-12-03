@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { TrendingUp, Users, ShoppingBag, DollarSign, Sparkles, ArrowRight, Flame, UtensilsCrossed, BarChart2, ListOrdered } from 'lucide-react';
 import StatCard from '../../components/StatCard';
@@ -28,6 +28,11 @@ const DashboardHome = () => {
 
     useEffect(() => {
         if (!user) return;
+        const canFetchAnalytics = user.role === 'SuperAdmin' || (restaurant && restaurant.approvalStatus === 'Approved' && restaurant.isActive !== false);
+        if (!canFetchAnalytics) {
+            setLoading(false);
+            return;
+        }
         const capTimer = setTimeout(() => setLoading(false), 15000);
         const fetchAnalytics = async () => {
             try {
@@ -39,7 +44,9 @@ const DashboardHome = () => {
                     }
                 }
             } catch (err) {
-                console.error('Failed to load dashboard analytics:', err);
+                if (err?.response?.status !== 403) {
+                    console.error('Failed to load dashboard analytics:', err);
+                }
             } finally {
                 clearTimeout(capTimer);
                 setLoading(false);
@@ -47,7 +54,7 @@ const DashboardHome = () => {
         };
         fetchAnalytics();
         return () => clearTimeout(capTimer);
-    }, [api, user?._id, user?.restaurantId]);
+    }, [api, user?._id, user?.role, user?.restaurantId, restaurant?.approvalStatus, restaurant?.isActive]);
 
     if (loading && !data) {
         return (
@@ -184,6 +191,7 @@ const DashboardHome = () => {
                     icon={DollarSign}
                     trend={overview.revenueChange}
                     trendUp={overview.revenueChange >= 0}
+                    hasData={overview.totalOrders > 0}
                     colorClass="bg-gradient-to-br from-green-400 to-green-600"
                 />
                 <StatCard
@@ -192,6 +200,7 @@ const DashboardHome = () => {
                     icon={ShoppingBag}
                     trend={overview.ordersChange}
                     trendUp={overview.ordersChange >= 0}
+                    hasData={overview.totalOrders > 0}
                     colorClass="bg-gradient-to-br from-orange-400 to-orange-600"
                 />
                 <StatCard
@@ -200,6 +209,7 @@ const DashboardHome = () => {
                     icon={Users}
                     trend={overview.customersChange}
                     trendUp={overview.customersChange >= 0}
+                    hasData={overview.activeCustomers > 0}
                     colorClass="bg-gradient-to-br from-blue-400 to-blue-600"
                 />
                 <StatCard
@@ -208,6 +218,7 @@ const DashboardHome = () => {
                     icon={TrendingUp}
                     trend={overview.avgChange}
                     trendUp={overview.avgChange >= 0}
+                    hasData={overview.totalOrders > 0}
                     colorClass="bg-gradient-to-br from-green-500 to-emerald-600"
                 />
             </div>

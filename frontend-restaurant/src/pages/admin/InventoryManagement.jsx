@@ -13,9 +13,9 @@ const UNITS = ['kg', 'g', 'l', 'ml', 'pcs', 'dozen', 'box', 'packet', 'can'];
 const CATEGORIES = ['Vegetables', 'Dairy', 'Meat & Poultry', 'Seafood', 'Spices & Seasoning', 'Grains & Flour', 'Bakery', 'Beverages', 'Packaging', 'Dry Goods', 'Cleaning & Sanitation', 'Other'];
 
 const getStatusBadge = (quantity, minStock) => {
-    if (quantity === 0) return <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase">Out of Stock</span>;
-    if (quantity <= minStock) return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase">Low Stock</span>;
-    return <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase">In Stock</span>;
+    if (quantity === 0) return <span className="inline-flex items-center justify-center whitespace-nowrap bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase shrink-0">Out of Stock</span>;
+    if (quantity <= minStock) return <span className="inline-flex items-center justify-center whitespace-nowrap bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase shrink-0">Low Stock</span>;
+    return <span className="inline-flex items-center justify-center whitespace-nowrap bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase shrink-0">In Stock</span>;
 };
 
 const getPaymentBadge = (status) => {
@@ -753,7 +753,7 @@ const InventoryManagement = () => {
                                                         )}
                                                     </td>
                                                     <td className="py-4 px-6">
-                                                        <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                                                             {item.category}
                                                         </span>
                                                     </td>

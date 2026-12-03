@@ -132,10 +132,11 @@ const DashboardLayout = () => {
         return (PLAN_ORDER_FALLBACK[planName] ?? 0) >= (PLAN_ORDER_FALLBACK[fallbackMinPlan] ?? 99);
     };
 
-    const isApproved = restaurant?.approvalStatus === 'Approved' && restaurant?.subscription?.status !== 'Pending Approval';
+    const isApproved = restaurant?.approvalStatus === 'Approved' && restaurant?.isActive !== false && restaurant?.subscription?.status !== 'Pending Approval';
     const isUnverified = user?.role !== 'SuperAdmin' && (
         !restaurant ||
         !isApproved || 
+        restaurant.isActive === false ||
         restaurant.approvalStatus === 'Pending' || 
         restaurant.approvalStatus === 'Rejected' || 
         restaurant.subscription?.status === 'Pending Approval' || 
@@ -189,6 +190,22 @@ const DashboardLayout = () => {
         return routeBlock.fallbackMinPlan;
     })();
 
+    const getPlanTierRank = (name = '') => {
+        const lower = String(name).trim().toLowerCase();
+        if (lower.includes('basic') || lower.includes('starter')) return 0;
+        if (lower.includes('pro')) return 1;
+        if (lower.includes('enterprise')) return 2;
+        return 3;
+    };
+
+    const currentTierRank = (status === 'Active' && plan && plan !== 'None' && !String(plan).toLowerCase().includes('trial'))
+        ? getPlanTierRank(plan)
+        : -1;
+
+    const visiblePlans = [...plans]
+        .filter(p => getPlanTierRank(p.name) >= currentTierRank)
+        .sort((a, b) => getPlanTierRank(a.name) - getPlanTierRank(b.name));
+
     const handleOpenPlans = () => {
         if (plans.length === 0) {
             setPlansLoading(true);
@@ -198,6 +215,12 @@ const DashboardLayout = () => {
         }
         setShowPlansModal(true);
     };
+
+    useEffect(() => {
+        const onOpenUpgradeModal = () => handleOpenPlans();
+        window.addEventListener('open-upgrade-plan-modal', onOpenUpgradeModal);
+        return () => window.removeEventListener('open-upgrade-plan-modal', onOpenUpgradeModal);
+    });
 
     const handleSelectPlanToUpgrade = (p) => {
         setSelectedPlanToBuy(p);
@@ -249,10 +272,10 @@ const DashboardLayout = () => {
                 <Topbar />
                 
                 <main className="flex-1 overflow-x-hidden overflow-y-auto bg-[#FAFAF8] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-2.5 sm:p-4 md:p-6 lg:p-8 relative custom-scrollbar">
-                    {isFrozen ? (
-                        <SubscriptionFreezeOverlay onUnfrozen={() => fetchRestaurant()} />
-                    ) : isUnverified && !isVerificationPage ? (
+                    {isUnverified && !isVerificationPage ? (
                        <VerificationBlockedOverlay />
+                    ) : isFrozen ? (
+                        <SubscriptionFreezeOverlay onUnfrozen={() => fetchRestaurant()} />
                     ) : (
                        <div className="relative w-full h-full min-h-[60vh] max-w-[1920px] mx-auto">
                            {isCustomModuleBlocked && (
@@ -327,14 +350,16 @@ const DashboardLayout = () => {
 
             {/* Plans Selection Overlay Modal */}
             {showPlansModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4 animate-in fade-in">
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-[2.5rem] shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-3 sm:p-4 animate-in fade-in">
+                    <div className={`bg-white dark:bg-slate-900 w-full ${visiblePlans.length === 1 ? 'max-w-md' : visiblePlans.length === 2 ? 'max-w-2xl' : 'max-w-3xl'} rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95`}>
                         {/* Header */}
-                        <div className="p-6 md:p-8 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0">
+                        <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0">
                             <div>
                                 <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">SUBSCRIPTION PLANS</span>
-                                <h3 className="text-2xl font-black mt-0.5">Upgrade Your Restaurant Plan</h3>
-                                <p className="text-xs text-slate-300 font-medium mt-1">Select a plan tier below to unlock gated enterprise modules and features.</p>
+                                <h3 className="text-xl font-black mt-0.5">Upgrade Your Restaurant Plan</h3>
+                                <p className="text-xs text-slate-300 font-medium mt-1">
+                                    Active Plan: <span className="font-bold text-white">{plan || 'None'}</span> ({status || 'Active'})
+                                </p>
                             </div>
                             <button 
                                 onClick={() => setShowPlansModal(false)}
@@ -456,10 +481,10 @@ const DashboardLayout = () => {
                                         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
                                     </div>
                                 ) : (
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                        {plans.map((p) => {
+                                    <div className={`grid grid-cols-1 ${visiblePlans.length === 2 ? 'md:grid-cols-2' : visiblePlans.length >= 3 ? 'md:grid-cols-3' : ''} gap-5`}>
+                                        {visiblePlans.map((p) => {
                                             const price = billingCycle === 'yearly' ? (p.yearlyPrice || p.monthlyPrice) : p.monthlyPrice;
-                                            const isCurrent = plan === p.name;
+                                            const isCurrent = plan && p.name && plan.toLowerCase() === p.name.toLowerCase() && status === 'Active';
                                             const isEnterprise = p.name === 'Enterprise';
 
                                             return (
@@ -473,8 +498,12 @@ const DashboardLayout = () => {
                                                         : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900'
                                                     }`}
                                                 >
-                                                    {isEnterprise && (
-                                                        <div className="absolute -top-3 right-6 bg-indigo-600 text-white text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
+                                                    {isCurrent ? (
+                                                        <div className="absolute -top-3 right-5 bg-emerald-600 text-white text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
+                                                            Active Plan
+                                                        </div>
+                                                    ) : isEnterprise && (
+                                                        <div className="absolute -top-3 right-5 bg-indigo-600 text-white text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
                                                             Recommended
                                                         </div>
                                                     )}
