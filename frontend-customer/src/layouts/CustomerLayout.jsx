@@ -303,10 +303,29 @@ const CustomerLayout = () => {
                             )}
                         </div>
                     </div>
+
+                    {/* Mobile Current Location Bar - Always visible in mobile navbar */}
+                    <button
+                        type="button"
+                        onClick={() => setIsLocationPickerOpen(true)}
+                        className="md:hidden w-full h-[34px] px-3 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/70 flex items-center justify-between gap-2 text-left cursor-pointer active:bg-orange-50/60 dark:active:bg-slate-800 transition-colors"
+                        title="Detect or change current location"
+                    >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                            <MapPin size={13} className="text-[#FF5A1F] shrink-0" />
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">
+                                {userLocation || 'Detect current location'}
+                            </span>
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#FF5A1F] shrink-0">
+                            {userLocation ? 'Change' : 'Detect GPS'}
+                            <ChevronDown size={11} />
+                        </span>
+                    </button>
                 </header>
             )}
 
-            <main className={`flex-grow ${shouldHideNav ? 'pt-0 pb-0' : isLandingPage ? 'pt-0 pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-0' : 'pt-[calc(56px+env(safe-area-inset-top,0px))] sm:pt-[76px] pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-8'}`}>
+            <main className={`flex-grow ${shouldHideNav ? 'pt-0 pb-0' : isLandingPage ? 'pt-0 pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-0' : 'pt-[calc(90px+env(safe-area-inset-top,0px))] sm:pt-[110px] md:pt-[76px] pb-[calc(68px+env(safe-area-inset-bottom,0px))] md:pb-8'}`}>
                 <Outlet />
             </main>
 
