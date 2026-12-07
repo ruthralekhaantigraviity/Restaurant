@@ -62,13 +62,17 @@ const CartDrawer = () => {
                     ) : (
                         cartItems.map((item) => (
                             <div key={item.id} className="flex gap-4 bg-white dark:bg-slate-900">
-                                <div className="w-20 h-20 rounded-xl bg-gray-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-gray-100 dark:border-slate-800">
-                                    <img 
-                                        src={getItemImage(item)} 
-                                        onError={(e) => { e.target.onerror = null; e.target.src = getItemImage({ ...item, image: '' }); }}
-                                        alt={item.name} 
-                                        className="w-full h-full object-cover" 
-                                    />
+                                <div className="w-20 h-20 rounded-xl bg-gray-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-gray-100 dark:border-slate-800 flex items-center justify-center">
+                                    {getItemImage(item) ? (
+                                        <img 
+                                            src={getItemImage(item)} 
+                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                            alt={item.name} 
+                                            className="w-full h-full object-cover" 
+                                        />
+                                    ) : (
+                                        <span className="text-2xl opacity-40">🍽️</span>
+                                    )}
                                 </div>
                                 <div className="flex-1 flex flex-col justify-between">
                                     <div className="flex justify-between items-start">

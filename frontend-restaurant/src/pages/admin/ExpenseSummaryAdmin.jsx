@@ -511,9 +511,9 @@ const ExpenseSummaryAdmin = () => {
                     <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                         ₹{(summary?.totalIncurred || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-between">
-                        <span>Rent, salary, power &amp; supplies</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/60 px-2 py-0.5 rounded-md text-[10px]">{expenses.length} records</span>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-between gap-2">
+                        <span className="leading-snug">Rent, salary, power &amp; supplies</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/60 px-2.5 py-0.5 rounded-md text-[10px] whitespace-nowrap shrink-0">{expenses.length} records</span>
                     </div>
                 </div>
 
@@ -527,9 +527,9 @@ const ExpenseSummaryAdmin = () => {
                     <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
                         ₹{(summary?.totalPaid || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </div>
-                    <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-2 flex items-center justify-between">
-                        <span>Cleared bank &amp; cash payments</span>
-                        <span className="font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md text-[10px]">{expenses.filter(e => e.paymentStatus === 'Paid').length} settled</span>
+                    <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-2 flex items-center justify-between gap-2">
+                        <span className="leading-snug">Cleared bank &amp; cash payments</span>
+                        <span className="font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-md text-[10px] whitespace-nowrap shrink-0">{expenses.filter(e => e.paymentStatus === 'Paid').length} settled</span>
                     </div>
                 </div>
 
@@ -543,9 +543,9 @@ const ExpenseSummaryAdmin = () => {
                     <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
                         ₹{((summary?.outstandingLiabilities ?? summary?.totalOutstanding) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </div>
-                    <div className="text-xs text-amber-600/80 dark:text-amber-400/80 mt-2 flex items-center justify-between">
-                        <span>Upcoming vendor &amp; utility dues</span>
-                        <span className="font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md text-[10px]">{expenses.filter(e => e.paymentStatus === 'Pending' || e.paymentStatus === 'Partially Paid').length} active</span>
+                    <div className="text-xs text-amber-600/80 dark:text-amber-400/80 mt-2 flex items-center justify-between gap-2">
+                        <span className="leading-snug">Upcoming vendor &amp; utility dues</span>
+                        <span className="font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 rounded-md text-[10px] whitespace-nowrap shrink-0">{expenses.filter(e => e.paymentStatus === 'Pending' || e.paymentStatus === 'Partially Paid').length} active</span>
                     </div>
                 </div>
 
@@ -559,9 +559,9 @@ const ExpenseSummaryAdmin = () => {
                     <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400">
                         ₹{(summary?.overdueAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </div>
-                    <div className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-2 flex items-center justify-between">
-                        <span>{(summary?.overdueBillsCount || summary?.overdueCount || 0) > 0 ? 'Invoices past due date' : 'All obligations on schedule'}</span>
-                        <span className={`font-bold px-2 py-0.5 rounded-md text-[10px] ${(summary?.overdueBillsCount || summary?.overdueCount || 0) > 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
+                    <div className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-2 flex items-center justify-between gap-2">
+                        <span className="leading-snug">{(summary?.overdueBillsCount || summary?.overdueCount || 0) > 0 ? 'Invoices past due date' : 'All obligations on schedule'}</span>
+                        <span className={`font-bold px-2.5 py-0.5 rounded-md text-[10px] whitespace-nowrap shrink-0 ${(summary?.overdueBillsCount || summary?.overdueCount || 0) > 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
                             {(summary?.overdueBillsCount || summary?.overdueCount || 0)} overdue
                         </span>
                     </div>

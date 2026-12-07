@@ -97,15 +97,53 @@ const CashierDashboard = () => {
     const isSelfOrder = (o) => {
         if (!o) return false;
         const type = String(o.orderType || '').toLowerCase();
+        if (type.includes('delivery')) return false;
         return type.includes('pickup') || type.includes('takeaway') || type.includes('takeout') || type.includes('self') || (!o.tableNumber && type !== 'dine in' && type !== 'dine-in');
     };
 
     // Fetch orders on load & refresh
+    const handleCashierApprove = async (orderId) => {
+        try {
+            await api.put(`/orders/${orderId}/cashier-approve`);
+            toast.success('Order approved and sent to Kitchen!');
+            fetchOrders();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to approve order');
+        }
+    };
+
+    const handleCashierReject = async (orderId) => {
+        const reason = window.prompt('Enter rejection reason (optional):', 'Items unavailable / Kitchen busy');
+        if (reason === null) return;
+        try {
+            await api.put(`/orders/${orderId}/cashier-reject`, { reason });
+            toast.success('Order rejected and customer notified');
+            fetchOrders();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to reject order');
+        }
+    };
+
+    const handleVerifyPickupOtp = async (orderId) => {
+        if (!verifyCode.trim()) {
+            toast.error('Please enter the 4-digit Pickup OTP provided by the delivery partner.');
+            return;
+        }
+        try {
+            await api.post(`/orders/${orderId}/verify-pickup-otp`, { otp: verifyCode.trim() });
+            toast.success('Pickup OTP verified! Food handed over — Order is Out for Delivery.');
+            setVerifyCode('');
+            fetchOrders();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Invalid Pickup OTP');
+        }
+    };
+
     const fetchOrders = async () => {
         try {
             const { data } = await api.get('/orders');
             if (Array.isArray(data)) {
-                const READY_TO_BILL_STATUSES = ['Served', 'Billing Requested', 'Delivered', 'Ready', 'Ready for Pickup', 'Picked Up', 'Ready for Dispatch', 'Billing'];
+                const READY_TO_BILL_STATUSES = ['Served', 'Billing Requested', 'Delivered', 'Ready', 'Ready for Pickup', 'Picked Up', 'Ready for Dispatch', 'Out for Delivery', 'Billing'];
                 const ALL_BILLABLE_STATUSES = [...READY_TO_BILL_STATUSES, 'Preparing', 'Pending', 'Accepted'];
                 const pendingOrders = data
                     .filter(o => !isSelfOrder(o) && !['Completed', 'Cancelled', 'Refunded'].includes(o.status) && ALL_BILLABLE_STATUSES.includes(o.status))
@@ -258,16 +296,22 @@ const CashierDashboard = () => {
         return acc + (q * p);
     }, 0);
 
-    const discountAmount = Math.round(subtotal * ((Number(discount) || 0) / 100) * 100) / 100;
+    const existingDiscount = Number(activeBill?.discountAmount || activeBill?.discount || 0);
+    const manualDiscount = Math.round(subtotal * ((Number(discount) || 0) / 100) * 100) / 100;
+    const discountAmount = Number(discount) > 0 ? manualDiscount : existingDiscount;
     const deliveryCharge = Number(activeBill?.deliveryCharge || 0);
+    const packagingFee = Number(activeBill?.packagingFee || 0);
     const tipAmount = Number(activeBill?.tipAmount || 0);
 
     const baseTaxRate = restaurant?.taxRate ? Number(restaurant.taxRate) / 100 : (activeBill?.taxPrice && subtotal > 0 ? Number(activeBill.taxPrice) / subtotal : 0.05);
-    const taxAmount = discount > 0 
+    const taxAmount = Number(discount) > 0 
         ? Math.round(Math.max(0, subtotal - discountAmount) * baseTaxRate * 100) / 100
         : (activeBill?.taxPrice !== undefined ? Number(activeBill.taxPrice) : Math.round(subtotal * 0.05 * 100) / 100);
 
-    const total = Math.max(0, Math.round((subtotal - discountAmount + taxAmount + deliveryCharge + tipAmount) * 100) / 100);
+    const computedTotal = Math.max(0, Math.round((subtotal - discountAmount + taxAmount + deliveryCharge + packagingFee + tipAmount) * 100) / 100);
+    const total = (Number(discount) === 0 && activeBill?.totalPrice != null)
+        ? Number(activeBill.totalPrice)
+        : computedTotal;
 
     // Settle payment action
     const handleSelectBill = (bill) => {
@@ -285,7 +329,7 @@ const CashierDashboard = () => {
         const hasTable = bill.tableNumber && bill.tableNumber !== 'Any' && bill.tableNumber !== 'Takeout';
         const tableTitle = hasTable 
             ? (bill.tableNumber.startsWith('Table') ? bill.tableNumber : `Table ${bill.tableNumber}`) 
-            : (isSelfOrder(bill) ? '📦 Self-Pickup Counter' : (bill.orderType || 'Counter'));
+            : (isSelfOrder(bill) ? '📦 Self-Pickup Counter' : (bill.orderType === 'Delivery' ? '🛵 Home Delivery' : (bill.orderType || 'Counter')));
 
         const displayKot = (bill.kotNumbers && bill.kotNumbers.length > 0)
             ? bill.kotNumbers.join(', ')
@@ -370,6 +414,16 @@ const CashierDashboard = () => {
                     <div className="w-full text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-950/70 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 truncate">
                         <span className="font-black text-slate-900 dark:text-white">{itemCount} items: </span>
                         <span>{itemsPreview}{moreCount}</span>
+                    </div>
+                )}
+
+                {/* Delivery Pickup OTP Badge */}
+                {bill.orderType === 'Delivery' && bill.pickupOtp && !bill.pickupOtpVerified && (
+                    <div className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[11px]">
+                        <span className="font-bold text-indigo-800 dark:text-indigo-300">🔐 Delivery Pickup OTP</span>
+                        <span className="font-mono font-black text-indigo-700 dark:text-indigo-200 tracking-widest bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-700">
+                            {bill.pickupOtp}
+                        </span>
                     </div>
                 )}
 
@@ -1551,13 +1605,13 @@ const CashierDashboard = () => {
                                 </button>
                                 
                                 {/* Order Header */}
-                                <div className="flex flex-col 2xl:flex-row 2xl:items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
-                                    <div className="min-w-0 flex-1">
+                                <div className="flex flex-col gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                                    <div className="min-w-0 w-full">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
+                                            <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                                                 {activeBill.tableNumber && activeBill.tableNumber !== 'Any' && activeBill.tableNumber !== 'Takeout'
                                                     ? (activeBill.tableNumber.startsWith('Table') ? activeBill.tableNumber : `Table ${activeBill.tableNumber}`)
-                                                    : (isSelfOrder(activeBill) ? 'Self-Pickup Counter' : (activeBill.orderType || 'Counter'))
+                                                    : (isSelfOrder(activeBill) ? '📦 Self-Pickup Counter' : (activeBill.orderType === 'Delivery' ? '🛵 Home Delivery' : (activeBill.orderType || 'Counter')))
                                                 }
                                             </h3>
                                             {activeBill.serviceType === 'Self Dine-In (KFC Style)' && (
@@ -1620,6 +1674,71 @@ const CashierDashboard = () => {
                                         </button>
                                     </div>
                                 </div>
+
+                                {/* Cashier Online Order Approval Gate */}
+                                {activeBill.cashierApproved === false && activeBill.status === 'Pending' && (
+                                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Cashier Approval Required</span>
+                                                <h4 className="text-sm font-black text-slate-900 dark:text-white">New Incoming Online {activeBill.orderType} Order</h4>
+                                            </div>
+                                            <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 text-xs font-black text-amber-800 dark:text-amber-300">
+                                                {activeBill.paymentMethod} • ₹{Number(activeBill.totalPrice || 0).toFixed(2)}
+                                            </span>
+                                        </div>
+                                        {activeBill.shippingAddress?.address && (
+                                            <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                                                <span className="font-bold">Address:</span> {activeBill.shippingAddress.address}
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCashierApprove(activeBill._id)}
+                                                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shadow-xs"
+                                            >
+                                                ✓ Accept &amp; Send to Kitchen
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCashierReject(activeBill._id)}
+                                                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer shadow-xs"
+                                            >
+                                                ✕ Reject Order
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Delivery Pickup OTP Verification (Cashier Only) */}
+                                {activeBill.orderType === 'Delivery' && activeBill.deliveryPartner && !activeBill.pickupOtpVerified && (
+                                    <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div>
+                                            <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-400">Delivery Handover Verification</span>
+                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5">
+                                                Cashier Pickup OTP: <span className="font-mono font-black text-base text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded-lg border border-indigo-200 ml-1 tracking-widest">{activeBill.pickupOtp || 'Pending'}</span>
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="text"
+                                                maxLength={4}
+                                                value={verifyCode}
+                                                onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                                placeholder="Enter 4-digit OTP"
+                                                className="w-32 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-center"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleVerifyPickupOtp(activeBill._id)}
+                                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer whitespace-nowrap"
+                                            >
+                                                Verify &amp; Hand Over
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {/* Merge Selector Overlay */}
                                 {isMerging && (
@@ -1772,6 +1891,22 @@ const CashierDashboard = () => {
                                                     <span>Tax (5% GST)</span>
                                                     <span className="font-mono font-bold text-slate-900 dark:text-white">₹{taxAmount.toFixed(2)}</span>
                                                 </div>
+
+                                                {/* Delivery Fee */}
+                                                {deliveryCharge > 0 && (
+                                                    <div className="flex justify-between items-center text-xs font-semibold text-slate-600 dark:text-slate-400">
+                                                        <span>Delivery Fee</span>
+                                                        <span className="font-mono font-bold text-slate-900 dark:text-white">₹{deliveryCharge.toFixed(2)}</span>
+                                                    </div>
+                                                )}
+
+                                                {/* Existing Order Discount */}
+                                                {discountAmount > 0 && Number(discount) === 0 && (
+                                                    <div className="flex justify-between items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                                        <span>Order Discount</span>
+                                                        <span className="font-mono font-bold">-₹{discountAmount.toFixed(2)}</span>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {/* Invoice Grand Total Hero Card */}
@@ -1781,7 +1916,7 @@ const CashierDashboard = () => {
                                                     <p className="text-2xl font-black font-mono tracking-tight text-white leading-tight">₹{total.toFixed(2)}</p>
                                                 </div>
                                                 <span className="px-2 py-0.5 rounded-lg bg-white/20 text-white text-[11px] font-bold uppercase tracking-wider backdrop-blur-xs">
-                                                    {isSplit ? `${splitParts} Splits` : (isSelfOrder(activeBill) ? 'Takeout' : 'Dine In')}
+                                                    {isSplit ? `${splitParts} Splits` : (activeBill?.orderType === 'Delivery' ? 'Delivery' : (isSelfOrder(activeBill) ? 'Takeout' : 'Dine In'))}
                                                 </span>
                                             </div>
 

@@ -149,3 +149,34 @@ export const broadcastToCustomerOrder = (orderId, eventType, payload) => {
         }
     });
 };
+
+export const broadcastToUser = (userId, eventType, payload) => {
+    if (!wss) return;
+    const targetUserId = extractId(userId);
+    if (!targetUserId) return;
+
+    const message = JSON.stringify({ type: eventType, data: payload });
+    clients.forEach((clientInfo, ws) => {
+        if (ws.readyState === 1 && extractId(clientInfo?.userId) === targetUserId) {
+            try {
+                ws.send(message);
+            } catch (e) {
+                console.error('Error broadcasting to user WS', e);
+            }
+        }
+    });
+};
+
+export const broadcastToSuperAdmins = (eventType, payload) => {
+    if (!wss) return;
+    const message = JSON.stringify({ type: eventType, data: payload });
+    clients.forEach((clientInfo, ws) => {
+        if (ws.readyState === 1 && clientInfo?.role === 'SuperAdmin') {
+            try {
+                ws.send(message);
+            } catch (e) {
+                console.error('Error broadcasting to SuperAdmin WS', e);
+            }
+        }
+    });
+};

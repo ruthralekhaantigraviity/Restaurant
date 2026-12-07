@@ -5,6 +5,7 @@ import Branch from '../models/Branch.js';
 import mongoose from 'mongoose';
 import { validateKOTStatusTransition, getNextKotNumber, determineKitchenStation } from '../utils/kotHelper.js';
 import { broadcastToRestaurant, broadcastToCustomerOrder } from '../config/websocket.js';
+import { initiateDeliveryDiscovery } from '../utils/deliveryDiscoveryHelper.js';
 
 // Helper to extract clean ID
 const extractId = (id) => {
@@ -187,7 +188,14 @@ export const updateKOTStatus = async (req, res) => {
                     const parentOrder = await Order.findById(kot.orderId);
                     if (parentOrder) {
                         let parentUpdated = false;
-                        if (allServed && !['Served', 'Completed'].includes(parentOrder.status)) {
+                        if (status === 'Preparing' && !['Preparing', 'Ready', 'Ready for Pickup', 'Out for Delivery', 'Served', 'Delivered', 'Completed'].includes(parentOrder.status)) {
+                            parentOrder.status = 'Preparing';
+                            await parentOrder.save();
+                            if (parentOrder.orderType === 'Delivery') {
+                                await initiateDeliveryDiscovery(parentOrder);
+                            }
+                            parentUpdated = true;
+                        } else if (allServed && !['Served', 'Completed'].includes(parentOrder.status)) {
                             parentOrder.status = 'Served';
                             await parentOrder.save();
                             parentUpdated = true;

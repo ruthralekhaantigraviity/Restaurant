@@ -96,6 +96,32 @@ const userSchema = new mongoose.Schema({
         ifscCode: { type: String, default: '' },
         upiId: { type: String, default: '' },
     },
+    savedAddresses: [{
+        label: { type: String, default: 'Home' },
+        doorNumber: { type: String, default: '' },
+        streetName: { type: String, default: '' },
+        area: { type: String, default: '' },
+        city: { type: String, default: '' },
+        state: { type: String, default: '' },
+        postalCode: { type: String, default: '' },
+        completeAddress: { type: String, default: '' },
+        latitude: { type: Number, default: null },
+        longitude: { type: Number, default: null },
+        isDefault: { type: Boolean, default: false }
+    }],
+    customerRatingAggregate: {
+        average: { type: Number, default: 0 },
+        count: { type: Number, default: 0 }
+    },
+    pushTokens: [{
+        token: { type: String, required: true },
+        platform: { type: String, enum: ['android', 'ios', 'web'], default: 'web' },
+        updatedAt: { type: Date, default: Date.now }
+    }],
+    webPushSubscriptions: {
+        type: [mongoose.Schema.Types.Mixed],
+        default: []
+    },
     refreshToken: {
         type: String,
     },

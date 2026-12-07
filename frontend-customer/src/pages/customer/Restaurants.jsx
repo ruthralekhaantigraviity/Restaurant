@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { getApiUrl } from '../../utils/axiosInstance';
+import { getSavedCoordinates, calculateDistanceKm } from '../../utils/locationHelper';
 import axios from 'axios';
 
 export default function Restaurants() {
@@ -21,6 +22,7 @@ export default function Restaurants() {
   const [loading, setLoading] = useState(restaurants.length === 0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('All');
+  const [userCoords] = useState(() => getSavedCoordinates());
 
   useEffect(() => {
     let isMounted = true;
@@ -87,21 +89,32 @@ export default function Restaurants() {
     return ['All', ...Array.from(set)];
   }, [restaurants]);
 
-  // Filtered Restaurants
+  // Filtered Restaurants (enforces configured GPS radius when coordinates are available)
   const filteredRestaurants = useMemo(() => {
-    return restaurants.filter((r) => {
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch = !q || 
-        (r.name || '').toLowerCase().includes(q) ||
-        (r.cuisines || '').toLowerCase().includes(q) ||
-        (r.city || '').toLowerCase().includes(q) ||
-        (r.address || '').toLowerCase().includes(q);
+    return restaurants
+      .map((r) => {
+        const restLoc = r.deliverySettings?.location;
+        const distanceKm = (userCoords?.latitude && userCoords?.longitude && restLoc?.latitude && restLoc?.longitude)
+          ? calculateDistanceKm(userCoords.latitude, userCoords.longitude, restLoc.latitude, restLoc.longitude)
+          : null;
+        return { ...r, distanceKm };
+      })
+      .filter((r) => {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch = !q ||
+          (r.name || '').toLowerCase().includes(q) ||
+          (r.cuisines || '').toLowerCase().includes(q) ||
+          (r.city || '').toLowerCase().includes(q) ||
+          (r.address || '').toLowerCase().includes(q);
 
-      const matchesCity = selectedCity === 'All' || (r.city || '').toLowerCase() === selectedCity.toLowerCase();
+        const matchesCity = selectedCity === 'All' || (r.city || '').toLowerCase() === selectedCity.toLowerCase();
+        const maxRadius = Number(r.deliverySettings?.radius || 5);
+        const withinRadius = r.distanceKm === null ? true : r.distanceKm <= maxRadius;
 
-      return matchesSearch && matchesCity;
-    });
-  }, [restaurants, searchQuery, selectedCity]);
+        return matchesSearch && matchesCity && withinRadius;
+      })
+      .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
+  }, [restaurants, searchQuery, selectedCity, userCoords]);
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">

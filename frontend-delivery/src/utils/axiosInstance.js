@@ -55,8 +55,20 @@ export const isLocalEnvironment = (hostname = '') => {
 
 export const getApiUrl = () => {
     if (typeof window !== 'undefined') {
-        const failover = sessionStorage.getItem('foodnest_api_failover');
-        if (failover) return failover;
+        if (isLocalEnvironment()) {
+            const staleFailover = sessionStorage.getItem('foodnest_api_failover');
+            if (staleFailover && staleFailover.includes('onrender.com')) {
+                sessionStorage.removeItem('foodnest_api_failover');
+            }
+            const staleCustom = localStorage.getItem('foodnest_api_url') || localStorage.getItem('restosys_api_url');
+            if (staleCustom && (staleCustom.includes('onrender.com') || staleCustom.includes('172.18.'))) {
+                localStorage.removeItem('foodnest_api_url');
+                localStorage.removeItem('restosys_api_url');
+            }
+        } else {
+            const failover = sessionStorage.getItem('foodnest_api_failover');
+            if (failover) return failover;
+        }
 
         const customUrl = localStorage.getItem('foodnest_api_url') || localStorage.getItem('restosys_api_url');
         if (customUrl) return customUrl;

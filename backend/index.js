@@ -1,4 +1,5 @@
 import { initSubscriptionScheduler } from './services/subscriptionCronService.js';
+import { processDeliveryFallbacks } from './utils/deliveryDiscoveryHelper.js';
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
@@ -188,8 +189,8 @@ const server = http.createServer(app);
 if (!process.env.VERCEL) {
     initWebSocket(server);
 
-    // Bind port immediately on process start so Render health check passes instantly (1s)
-    server.listen(PORT, '0.0.0.0', () => {
+    // Bind port immediately on process start (dual-stack IPv4 + IPv6 for localhost & Render)
+    server.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
         
         // Connect to MongoDB Atlas asynchronously
@@ -197,6 +198,9 @@ if (!process.env.VERCEL) {
 
             // Start background trial expiration & reminder scheduler
             initSubscriptionScheduler();
+
+            // Start 5-minute Type A -> Type B delivery fallback processor
+            setInterval(processDeliveryFallbacks, 30 * 1000);
 
             try {
                 const count = await Plan.countDocuments();

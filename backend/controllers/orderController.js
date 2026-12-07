@@ -4,8 +4,10 @@ import Restaurant from '../models/Restaurant.js';
 import Branch from '../models/Branch.js';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
-import { broadcastToRestaurant, broadcastToCustomerOrder } from '../config/websocket.js';
+import { broadcastToRestaurant, broadcastToCustomerOrder, broadcastToUser } from '../config/websocket.js';
 import { generateKOTsForOrder } from '../utils/kotHelper.js';
+import { initiateDeliveryDiscovery, generate4DigitOtp } from '../utils/deliveryDiscoveryHelper.js';
+import { notifyUserWithPush } from '../utils/pushService.js';
 
 const sanitizeOrderItems = (items) => {
     if (!items) return items;
@@ -15,7 +17,7 @@ const sanitizeOrderItems = (items) => {
             delete sanitizedItem.product;
         }
         if (!sanitizedItem.image) {
-            sanitizedItem.image = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800';
+            sanitizedItem.image = '';
         }
         return sanitizedItem;
     });
@@ -350,6 +352,20 @@ export const addOrderItems = async (req, res) => {
         }
 
         const restaurantKitchenMode = targetRestaurant.kitchenMode || restConfig.orderKitchen?.kitchenMode || (restConfig.orderKitchen?.kdsEnabled === false ? 'KOT_ONLY' : 'KDS');
+        const isStaffInitiated = Boolean(req.user && ['Cashier', 'Waiter', 'RestaurantAdmin', 'Admin', 'BranchManager', 'SuperAdmin'].includes(req.user.role));
+        const requiresCashierApproval = !isStaffInitiated && (orderType === 'Delivery' || finalSource === 'Online' || finalSource === 'Website' || finalSource === 'App');
+        const normalizedShippingAddress = shippingAddress ? {
+            doorNumber: shippingAddress.doorNumber || '',
+            streetName: shippingAddress.streetName || '',
+            area: shippingAddress.area || '',
+            address: shippingAddress.address || [shippingAddress.doorNumber, shippingAddress.streetName, shippingAddress.area, shippingAddress.city, shippingAddress.state, shippingAddress.postalCode].filter(Boolean).join(', '),
+            city: shippingAddress.city || '',
+            state: shippingAddress.state || '',
+            postalCode: shippingAddress.postalCode || '',
+            phone: shippingAddress.phone || customerPhone || '',
+            latitude: shippingAddress.latitude ?? finalCustomerLoc?.latitude ?? null,
+            longitude: shippingAddress.longitude ?? finalCustomerLoc?.longitude ?? null
+        } : undefined;
 
         const order = new Order({
             orderItems: sanitizeOrderItems(orderItems),
@@ -373,13 +389,17 @@ export const addOrderItems = async (req, res) => {
             tipAmount: finalTip,
             waiter: req.user?.role === 'Waiter' ? req.user._id : undefined,
             deliveryOtp,
-            shippingAddress,
+            deliveryOtpExpiresAt: deliveryOtp ? new Date(Date.now() + 3 * 60 * 60 * 1000) : null,
+            shippingAddress: normalizedShippingAddress,
             customerLocation: finalCustomerLoc,
             restaurantLocation: finalRestaurantLoc,
             status: 'Pending', // Strictly force new order to Pending status
+            cashierApproved: !requiresCashierApproval,
+            cashierApprovedAt: !requiresCashierApproval ? new Date() : null,
             kitchenMode: restaurantKitchenMode,
-            deliveryStatus: 'None', // Strictly force None on creation until kitchen marks Ready for Pickup
+            deliveryStatus: 'None',
             isPaid: isWalletMethod ? true : (isCashMethod ? false : Boolean(isPaid)),
+            paymentStatus: isWalletMethod ? 'Completed' : (isCashMethod ? 'Pending' : (isPaid ? 'Completed' : 'Pending')),
             paidAt: isWalletMethod ? new Date() : ((!isCashMethod && isPaid) ? new Date() : null),
             estimatedPrepMinutes: finalPrepMinutes,
             estimatedReadyTime: finalEstimatedReadyTime,
@@ -461,17 +481,18 @@ export const addOrderItems = async (req, res) => {
             }
         }
 
-        // Create a notification for kitchen & staff (only important/high-value orders notify Admin)
+        // Create a notification for Cashier (online orders await Cashier approval before reaching Kitchen)
         try {
             const isHighValue = Number(totalPrice) >= 1000 || orderType === 'Party';
-            const targetRoles = ['Chef', 'Kitchen', 'Waiter', 'Cashier'];
-            if (isHighValue) {
-                targetRoles.push('RestaurantAdmin', 'Admin');
-            }
+            const targetRoles = requiresCashierApproval
+                ? ['Cashier', 'BranchManager', 'RestaurantAdmin', 'Admin']
+                : ['Chef', 'Kitchen', 'Waiter', 'Cashier', ...(isHighValue ? ['RestaurantAdmin', 'Admin'] : [])];
 
             const Notification = (await import('../models/Notification.js')).default;
             await Notification.create({
-                title: `🔔 New Order #${createdOrder._id.toString().substring(createdOrder._id.toString().length - 5).toUpperCase()}`,
+                title: requiresCashierApproval
+                    ? `🛎️ Online Order #${createdOrder._id.toString().substring(createdOrder._id.toString().length - 5).toUpperCase()} Awaiting Cashier Approval`
+                    : `🔔 New Order #${createdOrder._id.toString().substring(createdOrder._id.toString().length - 5).toUpperCase()}`,
                 desc: `${determinedServiceType} ${tableNumber ? `(Table ${tableNumber})` : ''}${customerName ? ` • Guest: ${customerName}` : ''} - ${orderItems.map(i => `${i.qty}x ${i.name}`).join(', ')} (₹${totalPrice})`,
                 type: 'Order',
                 restaurantId: finalRestaurantId,
@@ -483,6 +504,7 @@ export const addOrderItems = async (req, res) => {
                     customerName: createdOrder.customerName,
                     totalPrice: createdOrder.totalPrice,
                     items: orderItems,
+                    requiresCashierApproval,
                     isImportant: isHighValue
                 },
                 read: false
@@ -491,16 +513,18 @@ export const addOrderItems = async (req, res) => {
             console.error('Failed to create order notification', notifErr);
         }
 
-        // Automatically generate KOT(s) for kitchen prep stations
+        // Only generate KOTs immediately for staff/POS orders; online orders generate KOTs after Cashier approval
         let generatedKOTs = [];
-        try {
-            generatedKOTs = await generateKOTsForOrder(createdOrder, {
-                user: req.user,
-                serverName: req.user?.name || (createdOrder.customerName ? `Guest (${createdOrder.customerName})` : 'QR / Customer'),
-                notes: notes || createdOrder.notes
-            });
-        } catch (kotErr) {
-            console.error('Failed to auto-generate KOT for order:', kotErr);
+        if (!requiresCashierApproval) {
+            try {
+                generatedKOTs = await generateKOTsForOrder(createdOrder, {
+                    user: req.user,
+                    serverName: req.user?.name || (createdOrder.customerName ? `Guest (${createdOrder.customerName})` : 'QR / Customer'),
+                    notes: notes || createdOrder.notes
+                });
+            } catch (kotErr) {
+                console.error('Failed to auto-generate KOT for order:', kotErr);
+            }
         }
 
         const responseOrder = createdOrder.toObject ? createdOrder.toObject() : createdOrder;
@@ -741,6 +765,18 @@ export const getOrders = async (req, res) => {
                 filter.branchId = ownedBranch._id;
             }
 
+            // Chef / Kitchen must NOT see unapproved online orders awaiting Cashier approval
+            if (req.user.role === 'Chef' || req.user.role === 'Kitchen') {
+                filter.$and = filter.$and || [];
+                filter.$and.push({
+                    $or: [
+                        { cashierApproved: true },
+                        { cashierApproved: { $exists: false } },
+                        { status: { $ne: 'Pending' } }
+                    ]
+                });
+            }
+
             // Exclude legacy seed orders for non-demo new admin accounts so new user dashboards start 100% fresh (0 orders)
             const isDemoUser = (req.user.email && (req.user.email.toLowerCase().includes('pizzapalace') || req.user.email.toLowerCase().includes('demo')));
             if (!isDemoUser && req.user.role === 'RestaurantAdmin' && req.user.createdAt) {
@@ -871,11 +907,18 @@ export const updateOrderStatus = async (req, res) => {
 
             order.status = newStatus;
             if (isDelivery) {
-                if (['Pending', 'Accepted', 'Preparing'].includes(newStatus)) {
+                if (['Pending', 'Accepted'].includes(newStatus)) {
                     order.deliveryStatus = 'None';
                     order.deliveryPartner = null;
+                } else if (newStatus === 'Preparing') {
+                    // Immediately initiate delivery partner discovery when Chef starts Preparing
+                    if (!order.deliveryPartner && ['None', 'Rejected'].includes(order.deliveryStatus)) {
+                        order.deliveryStatus = 'Pending Assignment';
+                    }
                 } else if (['Ready', 'Ready for Pickup', 'Ready for Dispatch'].includes(newStatus)) {
-                    order.deliveryStatus = 'Pending Assignment';
+                    if (!order.deliveryPartner && ['None', 'Rejected'].includes(order.deliveryStatus)) {
+                        order.deliveryStatus = 'Pending Assignment';
+                    }
                 } else if (newStatus === 'Out for Delivery') {
                     order.deliveryStatus = 'On the Way';
                 } else if (newStatus === 'Delivered' || newStatus === 'Completed') {
@@ -918,18 +961,25 @@ export const updateOrderStatus = async (req, res) => {
             const ticketNum = order._id.toString().substring(order._id.toString().length - 5).toUpperCase();
 
             if (newStatus === 'Preparing') {
-                try {
-                    const Notification = (await import('../models/Notification.js')).default;
-                    await Notification.create({
-                        title: `🍳 Order Under Preparation`,
-                        desc: `Chef is now preparing Order #${ticketNum}.`,
+                if (order.orderType === 'Delivery') {
+                    try {
+                        await initiateDeliveryDiscovery(order);
+                    } catch (discErr) {
+                        console.error('Failed to initiate delivery discovery on Preparing:', discErr);
+                    }
+                }
+                if (order.user) {
+                    await notifyUserWithPush({
+                        userId: order.user,
+                        title: `🍳 Order #${ticketNum} is Being Prepared`,
+                        desc: `Chef has started preparing your order #${ticketNum}.`,
                         type: 'Order',
                         restaurantId: order.restaurantId,
-                        userId: order.user,
-                        read: false
+                        targetRole: ['Customer'],
+                        metadata: { orderId: order._id, status: 'Preparing' },
+                        wsEvent: 'order_status_updated',
+                        dedupeKey: `preparing_cust_${order._id}`
                     });
-                } catch (err) {
-                    console.error('Failed to create preparing notification', err);
                 }
             }
 
@@ -1383,6 +1433,343 @@ export const updateDeliveryLocation = async (req, res) => {
     } catch (error) {
         console.error('Error updating order delivery location:', error);
         res.status(500).json({ message: 'Failed to update location' });
+    }
+};
+
+// @desc    Cashier approves incoming online/delivery order and forwards to Kitchen
+// @route   PUT /api/orders/:id/cashier-approve
+// @access  Private (Cashier, Admin, BranchManager, RestaurantAdmin, SuperAdmin)
+export const cashierApproveOrder = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        if (order.status === 'Cancelled') {
+            return res.status(400).json({ message: 'Cancelled orders cannot be approved.' });
+        }
+
+        order.cashierApproved = true;
+        order.cashierApprovedAt = new Date();
+        order.cashierApprovedBy = req.user._id;
+        if (order.status === 'Pending') {
+            order.status = 'Accepted';
+            order.statusHistory.push({
+                status: 'Accepted',
+                timestamp: new Date(),
+                updatedBy: req.user._id
+            });
+        }
+        await order.save();
+
+        // Generate KOTs for Kitchen only after Cashier approval
+        let generatedKOTs = [];
+        try {
+            const existingKots = await KOT.find({ orderId: order._id });
+            if (existingKots.length === 0) {
+                generatedKOTs = await generateKOTsForOrder(order, {
+                    user: req.user,
+                    serverName: req.user?.name || 'Cashier Approved',
+                    notes: order.notes
+                });
+            } else {
+                generatedKOTs = existingKots;
+            }
+        } catch (kotErr) {
+            console.error('KOT generation error on Cashier approval:', kotErr);
+        }
+
+        const ticketNum = order._id.toString().slice(-5).toUpperCase();
+        await notifyUserWithPush({
+            title: `✅ Order #${ticketNum} Approved by Cashier`,
+            desc: `Order #${ticketNum} (${order.orderType}) is ready for Kitchen preparation.`,
+            type: 'Order',
+            restaurantId: order.restaurantId,
+            targetRole: ['Chef', 'Kitchen'],
+            metadata: { orderId: order._id, orderType: order.orderType },
+            wsEvent: 'new_order',
+            wsPayload: order,
+            dedupeKey: `cashier_approved_kitchen_${order._id}`
+        });
+
+        if (order.user) {
+            await notifyUserWithPush({
+                userId: order.user,
+                title: `✅ Order #${ticketNum} Accepted`,
+                desc: `The restaurant has accepted your order #${ticketNum} and sent it to the kitchen.`,
+                type: 'Order',
+                restaurantId: order.restaurantId,
+                targetRole: ['Customer'],
+                metadata: { orderId: order._id, status: 'Accepted' },
+                wsEvent: 'order_status_updated',
+                wsPayload: order,
+                dedupeKey: `cashier_approved_cust_${order._id}`
+            });
+        }
+
+        broadcastToRestaurant(order.restaurantId, 'order_updated', order);
+        broadcastToCustomerOrder(order._id, 'order_status_updated', order);
+
+        return res.json({ order, kots: generatedKOTs });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Cashier rejects incoming online/delivery order (prevents reaching Kitchen)
+// @route   PUT /api/orders/:id/cashier-reject
+// @access  Private (Cashier, Admin, BranchManager, RestaurantAdmin, SuperAdmin)
+export const cashierRejectOrder = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        if (['Delivered', 'Completed', 'Out for Delivery'].includes(order.status)) {
+            return res.status(400).json({ message: 'Cannot reject an order that is already out for delivery or completed.' });
+        }
+
+        const reason = String(req.body.reason || 'Order rejected by Cashier').trim();
+        order.cashierApproved = false;
+        order.status = 'Cancelled';
+        order.deliveryStatus = 'Cancelled';
+        order.rejectionReason = reason;
+        order.rejectedBy = req.user._id;
+        order.statusHistory.push({
+            status: 'Cancelled',
+            timestamp: new Date(),
+            updatedBy: req.user._id
+        });
+
+        // Refund Wallet payment if order was paid via Wallet
+        if (order.paymentMethod === 'Wallet' && order.isPaid && order.user && order.paymentStatus !== 'Refunded') {
+            const refundAmt = Number(order.totalPrice || 0);
+            if (refundAmt > 0) {
+                await User.findByIdAndUpdate(order.user, {
+                    $inc: { walletBalance: refundAmt },
+                    $push: {
+                        walletTransactions: {
+                            $each: [{
+                                type: 'Refund',
+                                amount: refundAmt,
+                                description: `Refund for rejected order #${order._id.toString().slice(-5).toUpperCase()}`,
+                                referenceId: order._id.toString(),
+                                createdAt: new Date()
+                            }],
+                            $position: 0
+                        }
+                    }
+                });
+                order.paymentStatus = 'Refunded';
+            }
+        }
+
+        await order.save();
+        await KOT.updateMany({ orderId: order._id, status: { $ne: 'Cancelled' } }, { $set: { status: 'Cancelled' } });
+
+        const ticketNum = order._id.toString().slice(-5).toUpperCase();
+        if (order.user) {
+            await notifyUserWithPush({
+                userId: order.user,
+                title: `❌ Order #${ticketNum} Rejected`,
+                desc: `Your order #${ticketNum} could not be accepted: ${reason}`,
+                type: 'Alert',
+                restaurantId: order.restaurantId,
+                targetRole: ['Customer'],
+                metadata: { orderId: order._id, reason },
+                wsEvent: 'order_status_updated',
+                wsPayload: order,
+                dedupeKey: `cashier_rejected_cust_${order._id}`
+            });
+        }
+
+        broadcastToRestaurant(order.restaurantId, 'order_updated', order);
+        broadcastToCustomerOrder(order._id, 'order_status_updated', order);
+
+        return res.json(order);
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Cashier verifies 4-digit Pickup OTP provided by Delivery Partner before handing over food
+// @route   POST /api/orders/:id/verify-pickup-otp
+// @access  Private (Cashier, RestaurantAdmin, Admin, BranchManager, SuperAdmin)
+export const verifyPickupOtp = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        if (order.orderType !== 'Delivery') {
+            return res.status(400).json({ message: 'Pickup OTP verification applies only to Delivery orders.' });
+        }
+        if (!order.deliveryPartner) {
+            return res.status(400).json({ message: 'No delivery partner is assigned to this order yet.' });
+        }
+        if (req.user.role === 'DeliveryPartner' && String(order.deliveryPartner) !== String(req.user._id)) {
+            return res.status(403).json({ message: 'You are not assigned to this delivery order.' });
+        }
+        if (!order.pickupOtp) {
+            return res.status(400).json({ message: 'Pickup OTP has not been generated yet.' });
+        }
+        if (order.pickupOtpExpiresAt && new Date(order.pickupOtpExpiresAt) < new Date()) {
+            return res.status(400).json({ message: 'Pickup OTP has expired. Ask the delivery partner to request a fresh Pickup OTP.' });
+        }
+
+        const inputOtp = String(req.body.otp || '').trim();
+        if (!inputOtp || inputOtp !== String(order.pickupOtp).trim()) {
+            return res.status(400).json({ message: 'Invalid Pickup OTP. Please check the 4-digit code with the delivery partner.' });
+        }
+
+        order.pickupOtpVerified = true;
+        order.pickupOtpVerifiedAt = new Date();
+        order.pickupOtpVerifiedBy = req.user._id;
+        order.deliveryStatus = 'Picked Up';
+        order.status = 'Out for Delivery';
+        order.pickupTime = new Date();
+        order.statusHistory.push({
+            status: 'Out for Delivery',
+            timestamp: new Date(),
+            updatedBy: req.user._id
+        });
+        if (!order.deliveryOtp) {
+            order.deliveryOtp = generate4DigitOtp();
+            order.deliveryOtpExpiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000);
+        }
+
+        const updatedOrder = await order.save();
+        const ticketNum = order._id.toString().slice(-5).toUpperCase();
+
+        await notifyUserWithPush({
+            userId: order.deliveryPartner,
+            title: `📦 Pickup Verified for Order #${ticketNum}`,
+            desc: `Cashier verified your Pickup OTP. Order #${ticketNum} is now Out for Delivery.`,
+            type: 'Order',
+            restaurantId: order.restaurantId,
+            targetRole: ['DeliveryPartner'],
+            metadata: { orderId: order._id },
+            wsEvent: 'order_status_updated',
+            wsPayload: updatedOrder,
+            dedupeKey: `pickup_verified_partner_${order._id}`
+        });
+
+        if (order.user) {
+            await notifyUserWithPush({
+                userId: order.user,
+                title: `🛵 Order #${ticketNum} Out for Delivery!`,
+                desc: `Your order #${ticketNum} has been picked up and is on the way to your address.`,
+                type: 'Order',
+                restaurantId: order.restaurantId,
+                targetRole: ['Customer'],
+                metadata: { orderId: order._id },
+                wsEvent: 'order_status_updated',
+                wsPayload: updatedOrder,
+                dedupeKey: `pickup_verified_cust_${order._id}`
+            });
+        }
+
+        broadcastToRestaurant(order.restaurantId, 'order_updated', updatedOrder);
+        broadcastToCustomerOrder(order._id, 'order_status_updated', updatedOrder);
+
+        return res.json({ success: true, order: updatedOrder });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Customer submits Food, Restaurant, and Delivery Partner ratings after delivery
+// @route   POST /api/orders/:id/ratings
+// @access  Private (Customer)
+export const submitOrderRatings = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        if (order.user && String(order.user) !== String(req.user._id) && req.user.role !== 'SuperAdmin') {
+            return res.status(403).json({ message: 'Not authorized to rate this order' });
+        }
+        if (!['Delivered', 'Completed'].includes(order.status) && order.deliveryStatus !== 'Delivered') {
+            return res.status(400).json({ message: 'Ratings can only be submitted after delivery completion.' });
+        }
+        if (order.customerRatedOrder) {
+            return res.status(400).json({ message: 'You have already submitted ratings for this order.' });
+        }
+
+        const { foodRatings = [], restaurantRating, deliveryRating } = req.body;
+
+        // 1. Food item ratings
+        if (Array.isArray(foodRatings) && foodRatings.length > 0) {
+            const MenuItem = (await import('../models/MenuItem.js')).default;
+            order.foodRatings = foodRatings
+                .filter(f => Number(f.rating) >= 1 && Number(f.rating) <= 5)
+                .map(f => ({
+                    menuItemId: f.menuItemId || undefined,
+                    name: f.name || '',
+                    rating: Number(f.rating),
+                    review: String(f.review || '').trim()
+                }));
+
+            for (const fr of order.foodRatings) {
+                if (fr.menuItemId && mongoose.Types.ObjectId.isValid(fr.menuItemId)) {
+                    const itemDoc = await MenuItem.findById(fr.menuItemId);
+                    if (itemDoc) {
+                        const prevCount = Number(itemDoc.numReviews || 0);
+                        const prevRating = Number(itemDoc.rating || 0);
+                        const nextCount = prevCount + 1;
+                        itemDoc.numReviews = nextCount;
+                        itemDoc.rating = Number((((prevRating * prevCount) + fr.rating) / nextCount).toFixed(2));
+                        await itemDoc.save();
+                    }
+                }
+            }
+        }
+
+        // 2. Restaurant rating
+        if (restaurantRating && Number(restaurantRating.rating) >= 1 && Number(restaurantRating.rating) <= 5) {
+            const rVal = Number(restaurantRating.rating);
+            order.restaurantRating = {
+                rating: rVal,
+                review: String(restaurantRating.review || '').trim(),
+                ratedAt: new Date()
+            };
+
+            const restDoc = await Restaurant.findById(order.restaurantId);
+            if (restDoc) {
+                const prevCount = Number(restDoc.numReviews || 0);
+                const prevRating = Number(restDoc.rating || 0);
+                const nextCount = prevCount + 1;
+                restDoc.numReviews = nextCount;
+                restDoc.rating = Number((((prevRating * prevCount) + rVal) / nextCount).toFixed(2));
+                await restDoc.save();
+            }
+        }
+
+        // 3. Delivery partner rating
+        if (deliveryRating && Number(deliveryRating.overall) >= 1 && Number(deliveryRating.overall) <= 5 && order.deliveryPartner) {
+            const dVal = Number(deliveryRating.overall);
+            order.deliveryRating = {
+                speed: Number(deliveryRating.speed || dVal),
+                behaviour: Number(deliveryRating.behaviour || dVal),
+                foodHandling: Number(deliveryRating.foodHandling || dVal),
+                overall: dVal,
+                review: String(deliveryRating.review || '').trim()
+            };
+
+            const DeliveryPartner = (await import('../models/DeliveryPartner.js')).default;
+            const partnerDoc = await DeliveryPartner.findOne({ userId: order.deliveryPartner });
+            if (partnerDoc) {
+                const prevCount = Number(partnerDoc.totalRatings || 0);
+                const prevRating = Number(partnerDoc.averageRating || 0);
+                const nextCount = prevCount + 1;
+                partnerDoc.totalRatings = nextCount;
+                partnerDoc.averageRating = Number((((prevRating * prevCount) + dVal) / nextCount).toFixed(2));
+                await partnerDoc.save();
+            }
+        }
+
+        order.customerRatedOrder = true;
+        const saved = await order.save();
+        return res.json({ success: true, order: saved });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
     }
 };
 

@@ -576,21 +576,18 @@ const CustomerMenu = () => {
                             >
                                 {/* Food Image Container - Guaranteed Visibility on Mobile & Fallback Graphic */}
                                 <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-slate-100 dark:border-slate-800 shrink-0 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                                    <img
-                                        src={getItemImage(item)}
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            const fallback = getFallbackFoodImage(item);
-                                            if (fallback && e.currentTarget.src !== fallback) {
-                                                e.currentTarget.src = fallback;
-                                            } else {
+                                    {getItemImage(item) && (
+                                        <img
+                                            src={getItemImage(item)}
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
                                                 e.currentTarget.style.display = 'none';
-                                            }
-                                        }}
-                                        alt={item.name}
-                                        className="w-full h-full object-cover"
-                                        loading="lazy"
-                                    />
+                                            }}
+                                            alt={item.name}
+                                            className="relative z-10 w-full h-full object-cover"
+                                            loading="lazy"
+                                        />
+                                    )}
                                     <div className="absolute inset-0 -z-0 flex flex-col items-center justify-center bg-orange-50/70 dark:bg-slate-800 text-[#FF5A1F] dark:text-[#ff7844] pointer-events-none">
                                         <UtensilsCrossed size={24} className="opacity-40" />
                                         <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 mt-0.5 truncate px-1 max-w-full">

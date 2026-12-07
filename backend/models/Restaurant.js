@@ -109,6 +109,10 @@ const restaurantSchema = new mongoose.Schema({
         freeRadius: { type: Number, default: 2 },
         baseFee: { type: Number, default: 30 },
         perKmCharge: { type: Number, default: 10 },
+        extraPerKmCharge: { type: Number, default: 10 },
+        fallbackWindowMinutes: { type: Number, default: 5 },
+        partnerSearchRadiusKm: { type: Number, default: 5 },
+        minWithdrawalAmount: { type: Number, default: 100 },
         peakHourFee: { type: Number, default: 15 },
         rainSurcharge: { type: Number, default: 20 },
         minOrderAmountForFreeDelivery: { type: Number, default: 300 },
@@ -250,6 +254,7 @@ const restaurantSchema = new mongoose.Schema({
             card: { type: Boolean, default: true },
             onlineGateway: { type: Boolean, default: true }
         },
+        upiId: { type: String, default: '' },
         payrollConfig: {
             lopCalculationPolicy: {
                 type: String,

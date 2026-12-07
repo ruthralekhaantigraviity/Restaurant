@@ -1178,6 +1178,16 @@ const Settings = () => {
                                         <div>
                                             <span className="font-bold text-sm text-gray-900 dark:text-white block">UPI / QR Code</span>
                                             <span className="text-[11px] text-gray-500 dark:text-slate-400 block mt-0.5">Instant GPay, PhonePe, Paytm QR scans.</span>
+                                            {restConfig.paymentMethods?.upi !== false && (
+                                                <input
+                                                    type="text"
+                                                    value={restConfig.upiId || ''}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    onChange={(e) => setRestConfig(prev => ({ ...prev, upiId: e.target.value }))}
+                                                    placeholder="Restaurant UPI ID (e.g. name@okicici)"
+                                                    className="mt-2 w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-[11px] font-semibold text-gray-900 dark:text-white"
+                                                />
+                                            )}
                                         </div>
                                     </label>
 

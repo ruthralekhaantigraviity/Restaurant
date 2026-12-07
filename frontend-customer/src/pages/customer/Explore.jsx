@@ -586,18 +586,51 @@ export default function Explore() {
     }
   };
 
-  // Filter restaurants and outlets by detected location and search query (with friendly fallback to all outlets)
+  // Filter restaurants and outlets by GPS coordinates (5 km default radius) when available, else location text
   const { filtered: displayedRestaurants, matchingOutletsCount, isLocationFallback } = useMemo(() => {
-    const res = filterRestaurantsForLocation(restaurants, location, searchQuery);
-    if (res.filtered.length === 0 && restaurants.length > 0 && location && location.trim() && !searchQuery.trim()) {
+    const withDist = restaurants.map((r) => {
+      const restCoords = r.deliverySettings?.location || {};
+      const distKm = (userCoordinates?.latitude && userCoordinates?.longitude && restCoords.latitude && restCoords.longitude)
+        ? calculateDistanceKm(userCoordinates.latitude, userCoordinates.longitude, restCoords.latitude, restCoords.longitude)
+        : null;
+      const maxRadius = Number(r.deliverySettings?.radius || 5);
+      return { ...r, distanceKm: distKm, isWithinRadius: distKm === null ? true : distKm <= maxRadius };
+    });
+
+    if (userCoordinates?.latitude && userCoordinates?.longitude) {
+      const q = (searchQuery || '').trim().toLowerCase();
+      const withinRadius = withDist
+        .filter((r) => {
+          if (!r.isWithinRadius) return false;
+          if (!q) return true;
+          return (
+            (r.name || '').toLowerCase().includes(q) ||
+            (r.cuisines || '').toLowerCase().includes(q) ||
+            (r.city || '').toLowerCase().includes(q) ||
+            (r.address || '').toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
+
+      if (withinRadius.length > 0 || q) {
+        return {
+          filtered: withinRadius,
+          matchingOutletsCount: withinRadius.reduce((acc, r) => acc + Math.max(1, (r.branches || []).length), 0),
+          isLocationFallback: false
+        };
+      }
+    }
+
+    const res = filterRestaurantsForLocation(withDist, location, searchQuery);
+    if (res.filtered.length === 0 && withDist.length > 0 && location && location.trim() && !searchQuery.trim()) {
       return {
-        filtered: restaurants,
-        matchingOutletsCount: restaurants.reduce((acc, r) => acc + Math.max(1, (r.branches || []).length), 0),
+        filtered: withDist,
+        matchingOutletsCount: withDist.reduce((acc, r) => acc + Math.max(1, (r.branches || []).length), 0),
         isLocationFallback: true
       };
     }
     return { ...res, isLocationFallback: false };
-  }, [restaurants, location, searchQuery]);
+  }, [restaurants, location, searchQuery, userCoordinates]);
 
   // Filter dishes by cuisine, search, and matching restaurants
   const displayedDishes = dishes.filter(d => {

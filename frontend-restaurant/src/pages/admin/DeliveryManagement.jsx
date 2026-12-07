@@ -14,6 +14,7 @@ const DeliveryManagement = () => {
     const { api, restaurant } = useAuth();
     const [activeTab, setActiveTab] = useState('settings');
     const [partners, setPartners] = useState([]);
+    const [withdrawals, setWithdrawals] = useState([]);
     const [analytics, setAnalytics] = useState(null);
     const [activeOrders, setActiveOrders] = useState([]);
     const [selectedTrackingOrder, setSelectedTrackingOrder] = useState(null);
@@ -126,6 +127,36 @@ const DeliveryManagement = () => {
 
     const trackingPartner = getTrackingPartnerDetails();
 
+    const fetchWithdrawals = async () => {
+        try {
+            const { data } = await api.get('/delivery/partners/withdrawals');
+            setWithdrawals(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error('Failed to fetch withdrawals', error);
+        }
+    };
+
+    const handleReviewWithdrawal = async (id, status) => {
+        let extra = {};
+        if (status === 'Rejected') {
+            const reason = window.prompt('Rejection reason:', 'Account verification failed / invalid payout request');
+            if (reason === null) return;
+            extra.rejectionReason = reason;
+        } else if (status === 'Paid') {
+            const ref = window.prompt('Payout UTR / Transaction Reference:', `UTR-${Date.now().toString().slice(-6)}`);
+            if (ref === null) return;
+            extra.transactionReference = ref;
+        }
+        try {
+            await api.put(`/delivery/partners/withdrawals/${id}/review`, { status, ...extra });
+            toast.success(`Withdrawal marked as ${status}`);
+            fetchWithdrawals();
+            fetchPartners();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to update withdrawal');
+        }
+    };
+
     const initData = async (isInitialLoading = false) => {
         if (isInitialLoading) setLoading(true);
         if (restaurant && restaurant.deliverySettings) {
@@ -138,6 +169,7 @@ const DeliveryManagement = () => {
         }
         await Promise.all([
             fetchPartners(),
+            fetchWithdrawals(),
             fetchAnalytics(),
             fetchActiveOrders()
         ]);
@@ -222,6 +254,18 @@ const DeliveryManagement = () => {
         }
     };
 
+    const handleBankReview = async (id, status) => {
+        const reason = status === 'Rejected' ? window.prompt('Reason for rejecting bank details:') : '';
+        if (status === 'Rejected' && reason === null) return;
+        try {
+            await api.put(`/delivery/partners/${id}/bank-review`, { status, reason });
+            toast.success(`Partner bank details ${status.toLowerCase()}`);
+            fetchPartners();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to review bank details');
+        }
+    };
+
     const handleToggleActive = async (id) => {
         try {
             const res = await api.put(`/delivery/partners/${id}/toggle-active`);
@@ -270,7 +314,7 @@ const DeliveryManagement = () => {
 
             {/* Navigation Tabs */}
             <div className="flex gap-1 sm:gap-2 border-b border-gray-200 pb-px overflow-x-auto no-scrollbar max-w-full min-w-0 flex-nowrap">
-                {['settings', 'partners', 'tracking', 'analytics'].map(tab => (
+                {['settings', 'partners', 'payouts', 'tracking', 'analytics'].map(tab => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -279,7 +323,7 @@ const DeliveryManagement = () => {
                             : 'border-transparent text-gray-400 hover:text-gray-600'
                             }`}
                     >
-                        {tab === 'tracking' ? 'Live Tracking' : tab}
+                        {tab === 'tracking' ? 'Live Tracking' : tab === 'payouts' ? `Payouts (${withdrawals.filter(w => w.status === 'Pending').length})` : tab}
                     </button>
                 ))}
             </div>
@@ -455,9 +499,37 @@ const DeliveryManagement = () => {
 
                         {/* Real Interactive Google / Leaflet Radius Map */}
                         <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex flex-col h-full space-y-4">
-                            <div>
-                                <h3 className="text-lg font-black text-gray-900">Map Bounding Area</h3>
-                                <p className="text-xs text-gray-400">Interactive Google Maps style view enforcing the {settings.radius} km order constraint.</p>
+                            <div className="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-lg font-black text-gray-900">Map Bounding Area</h3>
+                                    <p className="text-xs text-gray-400">Interactive Google Maps style view enforcing the {settings.radius} km order constraint.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (!('geolocation' in navigator)) {
+                                            toast.error('Browser geolocation is not supported');
+                                            return;
+                                        }
+                                        navigator.geolocation.getCurrentPosition(
+                                            (pos) => {
+                                                setSettings(prev => ({
+                                                    ...prev,
+                                                    location: {
+                                                        latitude: Number(pos.coords.latitude.toFixed(6)),
+                                                        longitude: Number(pos.coords.longitude.toFixed(6))
+                                                    }
+                                                }));
+                                                toast.success('Restaurant GPS updated! Click Save Configuration to apply.');
+                                            },
+                                            () => toast.error('Unable to read current GPS. Drag the pin on the map instead.'),
+                                            { enableHighAccuracy: true, timeout: 8000 }
+                                        );
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold shrink-0 cursor-pointer"
+                                >
+                                    📍 Use Current GPS
+                                </button>
                             </div>
 
                             <RadiusPickerMap
@@ -506,6 +578,51 @@ const DeliveryManagement = () => {
                             </button>
                         </div>
 
+                        {/* Pending Bank Details Review Queue (Restaurant-Registered Partners) */}
+                        {partners.some(p => p.bankReviewStatus === 'Pending Review' && p.registeredByRole !== 'SuperAdmin' && p.partnerType !== 'Independent') && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-sm font-black text-amber-900">Pending Bank Details Review (Company Partners)</h3>
+                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-200/70 text-amber-900 text-xs font-bold">
+                                        {partners.filter(p => p.bankReviewStatus === 'Pending Review' && p.registeredByRole !== 'SuperAdmin' && p.partnerType !== 'Independent').length} Pending
+                                    </span>
+                                </div>
+                                <div className="space-y-2.5">
+                                    {partners
+                                        .filter(p => p.bankReviewStatus === 'Pending Review' && p.registeredByRole !== 'SuperAdmin' && p.partnerType !== 'Independent')
+                                        .map(p => (
+                                            <div key={p._id} className="bg-white rounded-2xl border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div className="text-xs space-y-1">
+                                                    <p className="font-black text-gray-900 text-sm">{p.userId?.name || 'Partner'} ({p.userId?.phoneNumber || '—'})</p>
+                                                    <p className="text-gray-600">
+                                                        Holder: <strong>{p.pendingBankDetails?.accountHolderName || '—'}</strong> • Bank: <strong>{p.pendingBankDetails?.bankName || '—'}</strong>
+                                                    </p>
+                                                    <p className="text-gray-600">
+                                                        Account: <strong>{p.pendingBankDetails?.accountNumber || '—'}</strong> • IFSC: <strong>{p.pendingBankDetails?.ifscCode || '—'}</strong> • UPI: <strong>{p.pendingBankDetails?.upiId || '—'}</strong>
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleBankReview(p._id, 'Approved')}
+                                                        className="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold cursor-pointer"
+                                                    >
+                                                        Approve Bank
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleBankReview(p._id, 'Rejected')}
+                                                        className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                </div>
+                            </div>
+                        )}
+
                         {/* List */}
                         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
                             <div className="overflow-x-auto">
@@ -537,11 +654,14 @@ const DeliveryManagement = () => {
                                                         <div>
                                                             <p className="font-extrabold flex items-center gap-1.5">
                                                                 {p.userId?.name}
+                                                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border ${p.partnerType === 'Independent' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                                                                    {p.partnerType || 'Restaurant'}
+                                                                </span>
                                                                 {p.userId?.isActive === false && (
                                                                     <span className="px-1.5 py-0.5 rounded text-[8px] bg-red-105 text-red-700 font-extrabold uppercase border border-red-200">Inactive</span>
                                                                 )}
                                                             </p>
-                                                            <p className="text-[10px] text-gray-400">{p.userId?.email}</p>
+                                                            <p className="text-[10px] text-gray-400">{p.userId?.email} • Wallet: ₹{Number(p.walletBalance || 0).toFixed(0)} | Earned: ₹{Number(p.earnings || 0).toFixed(0)}</p>
                                                         </div>
                                                     </td>
                                                     <td className="py-4 px-6 text-gray-600">{p.userId?.phoneNumber || '—'}</td>
@@ -556,6 +676,9 @@ const DeliveryManagement = () => {
                                                             }`}>
                                                             {p.status}
                                                         </span>
+                                                        <p className={`text-[10px] font-bold mt-1 ${p.distanceFromRestaurantKm != null && p.distanceFromRestaurantKm > (settings.radius || 5) ? 'text-amber-600' : 'text-emerald-700'}`}>
+                                                            {p.distanceFromRestaurantKm != null ? `📍 ${p.distanceFromRestaurantKm} km from restaurant` : 'GPS pending'}
+                                                        </p>
                                                     </td>
                                                     <td className="py-4 px-6 text-center">
                                                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${p.verificationStatus === 'Approved' ? 'bg-green-100 text-green-700' :
@@ -611,6 +734,69 @@ const DeliveryManagement = () => {
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ─── TAB 3: PAYOUTS & WITHDRAWALS ───────────────────────── */}
+                {activeTab === 'payouts' && (
+                    <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+                            <div>
+                                <h2 className="text-lg font-black text-gray-900">Delivery Partner Withdrawal Requests</h2>
+                                <p className="text-xs text-gray-400">Approve, mark paid, or reject payout requests from your restaurant's delivery partners.</p>
+                            </div>
+                            <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200">
+                                {withdrawals.filter(w => w.status === 'Pending').length} Pending
+                            </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-100 font-bold text-gray-400 uppercase tracking-wider">
+                                        <th className="py-4 px-6">Partner</th>
+                                        <th className="py-4 px-6">Payout / Bank Details</th>
+                                        <th className="py-4 px-6">Amount</th>
+                                        <th className="py-4 px-6">Requested</th>
+                                        <th className="py-4 px-6">Status</th>
+                                        <th className="py-4 px-6 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {withdrawals.length === 0 ? (
+                                        <tr><td colSpan="6" className="py-12 text-center text-gray-400 font-bold">No withdrawal requests yet.</td></tr>
+                                    ) : withdrawals.map(w => (
+                                        <tr key={w._id} className="hover:bg-gray-50/50">
+                                            <td className="py-4 px-6 font-bold text-gray-900">
+                                                {w.partnerId?.userId?.name || 'Partner'}
+                                                <span className="block text-[10px] text-gray-400 font-normal">{w.partnerId?.userId?.phoneNumber || w.partnerId?.userId?.email || ''}</span>
+                                            </td>
+                                            <td className="py-4 px-6 text-gray-600">{w.payoutDetails}</td>
+                                            <td className="py-4 px-6 font-black text-gray-900">₹{w.amount}</td>
+                                            <td className="py-4 px-6 text-gray-500">{new Date(w.createdAt).toLocaleString()}</td>
+                                            <td className="py-4 px-6">
+                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                                                    w.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' :
+                                                    w.status === 'Approved' ? 'bg-blue-100 text-blue-700' :
+                                                    w.status === 'Rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                                                }`}>{w.status}</span>
+                                            </td>
+                                            <td className="py-4 px-6 text-right space-x-2 whitespace-nowrap">
+                                                {w.status === 'Pending' && (
+                                                    <>
+                                                        <button type="button" onClick={() => handleReviewWithdrawal(w._id, 'Approved')} className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">Approve</button>
+                                                        <button type="button" onClick={() => handleReviewWithdrawal(w._id, 'Paid')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Mark Paid</button>
+                                                        <button type="button" onClick={() => handleReviewWithdrawal(w._id, 'Rejected')} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">Reject</button>
+                                                    </>
+                                                )}
+                                                {w.status === 'Approved' && (
+                                                    <button type="button" onClick={() => handleReviewWithdrawal(w._id, 'Paid')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Mark Paid</button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 )}
@@ -811,24 +997,28 @@ const DeliveryManagement = () => {
                                     {partners && partners.length > 0 ? (
                                         partners
                                             .slice()
-                                            .sort((a, b) => ((b.rating || 5) * 100 + (b.totalDeliveries || 0)) - ((a.rating || 5) * 100 + (a.totalDeliveries || 0)))
+                                            .sort((a, b) => (((b.averageRating || b.rating || 0) * 100) + (b.totalDeliveries || 0)) - (((a.averageRating || a.rating || 0) * 100) + (a.totalDeliveries || 0)))
                                             .slice(0, 5)
-                                            .map((pat, i) => (
+                                            .map((pat, i) => {
+                                                const deliveries = pat.totalDeliveries || pat.completedOrders || 0;
+                                                const ratingVal = deliveries > 0 ? Number(pat.averageRating || pat.rating || 0).toFixed(1) : '0.0';
+                                                return (
                                                 <div key={pat._id || i} className="flex justify-between items-center p-3 bg-gray-50 rounded-2xl border border-gray-200 dark:bg-slate-950 dark:border-slate-800">
                                                     <div className="flex items-center gap-2.5 min-w-0">
                                                         <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                                                             {i + 1}
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{pat.name}</p>
-                                                            <p className="text-[10px] text-gray-400 dark:text-slate-400">{pat.totalDeliveries || pat.completedOrders || 0} deliveries</p>
+                                                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{pat.userId?.name || pat.name || 'Delivery Partner'}</p>
+                                                            <p className="text-[10px] text-gray-400 dark:text-slate-400">{deliveries} deliveries</p>
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center gap-1 text-xs text-amber-500 font-extrabold shrink-0">
-                                                        <Star size={12} className="fill-amber-500" /> {pat.rating || '5.0'}
+                                                    <div className={`flex items-center gap-1 text-xs font-extrabold shrink-0 ${deliveries > 0 && Number(ratingVal) > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
+                                                        <Star size={12} className={deliveries > 0 && Number(ratingVal) > 0 ? 'fill-amber-500' : 'text-slate-300'} /> {ratingVal}
                                                     </div>
                                                 </div>
-                                            ))
+                                                );
+                                            })
                                     ) : (
                                         <div className="p-8 text-center text-slate-400 dark:text-slate-500 space-y-2">
                                             <Truck size={32} className="mx-auto opacity-40 text-slate-400" />

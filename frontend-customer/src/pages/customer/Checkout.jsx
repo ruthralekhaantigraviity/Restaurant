@@ -19,6 +19,13 @@ const Checkout = () => {
     const [orderType, setOrderType] = useState('Self-Pickup');
     const [tableNumber, setTableNumber] = useState('');
     const [address, setAddress] = useState('');
+    const [doorNumber, setDoorNumber] = useState('');
+    const [streetName, setStreetName] = useState('');
+    const [area, setArea] = useState('');
+    const [city, setCity] = useState('');
+    const [stateName, setStateName] = useState('');
+    const [pinCode, setPinCode] = useState('');
+    const [savedAddresses, setSavedAddresses] = useState(() => Array.isArray(user?.savedAddresses) ? user.savedAddresses : []);
     const [hasEditedAddress, setHasEditedAddress] = useState(false);
     const [walletBalance, setWalletBalance] = useState(() => Number(user?.walletBalance || 0));
     const [coupon, setCoupon] = useState('');
@@ -47,6 +54,7 @@ const Checkout = () => {
             refreshProfile().then((fresh) => {
                 if (fresh) {
                     if (fresh.walletBalance !== undefined) setWalletBalance(Number(fresh.walletBalance) || 0);
+                    if (Array.isArray(fresh.savedAddresses)) setSavedAddresses(fresh.savedAddresses);
                     if (!hasEditedAddress && !address && fresh.address) {
                         setAddress(fresh.address);
                     }
@@ -130,8 +138,45 @@ const Checkout = () => {
         subscriptionDiscount = cartTotal * 0.20;
     }
 
-    const [customerCoords, setCustomerCoords] = useState(() => getSavedCoordinates() || { latitude: 13.0827, longitude: 80.2707 }); // Customer location
-    const [actualDistance, setActualDistance] = useState(3.2);
+    const [customerCoords, setCustomerCoords] = useState(() => getSavedCoordinates() || null); // Customer location
+    const [actualDistance, setActualDistance] = useState(0);
+
+    // Auto-detect browser GPS on mount if customer has not saved coordinates yet
+    useEffect(() => {
+        if (!customerCoords && 'geolocation' in navigator) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    setCustomerCoords({
+                        latitude: Number(pos.coords.latitude.toFixed(6)),
+                        longitude: Number(pos.coords.longitude.toFixed(6))
+                    });
+                },
+                () => { },
+                { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }
+            );
+        }
+    }, []);
+
+    // Auto-geocode typed delivery address (area/city/pincode) when edited
+    useEffect(() => {
+        if (orderType !== 'Delivery' || !hasEditedAddress) return;
+        const query = [area, city, stateName, pinCode].filter(Boolean).join(', ').trim();
+        if (query.length < 3) return;
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (Array.isArray(data) && data[0]?.lat && data[0]?.lon) {
+                    setCustomerCoords({
+                        latitude: Number(parseFloat(data[0].lat).toFixed(6)),
+                        longitude: Number(parseFloat(data[0].lon).toFixed(6))
+                    });
+                }
+            } catch (_) { }
+        }, 700);
+        return () => clearTimeout(timer);
+    }, [area, city, stateName, pinCode, orderType, hasEditedAddress]);
 
     // Sync coordinates when GPS location is updated
     useEffect(() => {
@@ -166,14 +211,15 @@ const Checkout = () => {
         }
 
         const restCoords = settings.location || { latitude: 13.0475, longitude: 80.2090 };
+        const effectiveCoords = (customerCoords?.latitude != null && customerCoords?.longitude != null) ? customerCoords : restCoords;
         
         // Calculate Haversine distance in KM between customer location and restaurant location
         const R = 6371; // Earth's radius in km
-        const dLat = (customerCoords.latitude - restCoords.latitude) * Math.PI / 180;
-        const dLon = (customerCoords.longitude - restCoords.longitude) * Math.PI / 180;
+        const dLat = (effectiveCoords.latitude - restCoords.latitude) * Math.PI / 180;
+        const dLon = (effectiveCoords.longitude - restCoords.longitude) * Math.PI / 180;
         const a = 
             Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(restCoords.latitude * Math.PI / 180) * Math.cos(customerCoords.latitude * Math.PI / 180) *
+            Math.cos(restCoords.latitude * Math.PI / 180) * Math.cos(effectiveCoords.latitude * Math.PI / 180) *
             Math.sin(dLon / 2) * Math.sin(dLon / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         const distKm = Number((R * c).toFixed(1));
@@ -382,26 +428,11 @@ const Checkout = () => {
         }
     };
 
-    const loadRazorpayCheckout = () => {
-        return new Promise((resolve) => {
-            if (typeof window !== 'undefined' && window.Razorpay) {
-                resolve(true);
-                return;
-            }
-            const script = document.createElement('script');
-            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-            script.async = true;
-            script.onload = () => resolve(true);
-            script.onerror = () => resolve(false);
-            document.body.appendChild(script);
-        });
-    };
-
     const buildOrderPayload = (resolvedRestId) => ({
         orderItems: cartItems.map(item => ({
             name: item.name,
             qty: item.quantity || item.qty || 1,
-            image: item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800',
+            image: item.image || '',
             price: item.price,
             product: (item._id || item.id) && String(item._id || item.id).length === 24 ? String(item._id || item.id) : undefined
         })),
@@ -410,16 +441,24 @@ const Checkout = () => {
         source: orderType === 'Delivery' ? 'Walk-in' : 'Self-Pickup',
         restaurantId: resolvedRestId && resolvedRestId !== 'cart_rest' && /^[0-9a-fA-F]{24}$/.test(resolvedRestId) ? resolvedRestId : undefined,
         branchId: branchId || undefined,
-        paymentMethod: paymentMethod === 'Cash on Delivery'
-            ? 'Cash on Delivery'
-            : paymentMethod === 'Wallet'
-                ? 'Wallet'
-                : `Razorpay ${paymentMethod}`,
+        paymentMethod: paymentMethod || 'Cash on Delivery',
         subscriptionPlan,
         promoCode: appliedOffer?.code || undefined,
         taxPrice: tax,
         totalPrice: Number(grandTotal.toFixed(2)),
-        shippingAddress: orderType === 'Delivery' ? { address } : undefined,
+        shippingAddress: orderType === 'Delivery' ? {
+            doorNumber: doorNumber.trim(),
+            streetName: streetName.trim(),
+            area: area.trim(),
+            address: (address || [doorNumber, streetName, area, city, stateName, pinCode].filter(Boolean).join(', ')).trim(),
+            city: city.trim(),
+            state: stateName.trim(),
+            postalCode: pinCode.trim(),
+            phone: user?.phoneNumber || '',
+            latitude: customerCoords?.latitude ?? null,
+            longitude: customerCoords?.longitude ?? null
+        } : undefined,
+        customerLocation: orderType === 'Delivery' ? customerCoords : undefined,
         deliveryDistance: orderType === 'Delivery' ? actualDistance : undefined,
         deliveryCharge: orderType === 'Delivery' ? calculatedDeliveryFee : undefined,
         deliveryStatus: 'None',
@@ -441,9 +480,12 @@ const Checkout = () => {
                 toast.error(`Cannot place delivery order: ${deliveryValidation.error}`);
                 return;
             }
-            if (!address.trim()) {
-                toast.error('Please enter a delivery address.');
+            if (!doorNumber.trim() || !streetName.trim() || !area.trim() || !city.trim() || !stateName.trim() || !/^\d{6}$/.test(pinCode.trim())) {
+                toast.error('Please complete all mandatory address fields (Door No, Street, Area, City, State, and 6-digit PIN Code).');
                 return;
+            }
+            if (!address.trim()) {
+                setAddress([doorNumber, streetName, area, city, stateName, pinCode].filter(Boolean).join(', '));
             }
         }
 
@@ -492,84 +534,21 @@ const Checkout = () => {
             return;
         }
 
-        // Online Gateway (Razorpay: UPI, Card, NetBanking, Wallets)
+        // Direct Online / UPI / Card / NetBanking Order Placement (no Razorpay gateway required)
         setIsPlacingOrder(true);
         try {
-            const { data: rzpOrderData } = await api.post('/orders/razorpay-order', {
-                amount: Number(grandTotal.toFixed(2)),
-                currency: 'INR',
-                restaurantId: targetRestaurantId
+            const { data: createdOrder } = await api.post('/orders', {
+                ...orderPayload,
+                paymentMethod,
+                isPaid: false
             });
-
-            const sdkLoaded = await loadRazorpayCheckout();
-            if (!sdkLoaded || !window.Razorpay) {
-                toast.error('Unable to load Razorpay payment gateway. Please check your internet connection.');
-                setIsPlacingOrder(false);
-                return;
-            }
-
-            let paymentHandled = false;
-            const options = {
-                key: rzpOrderData.keyId,
-                amount: rzpOrderData.amountPaise,
-                currency: rzpOrderData.currency || 'INR',
-                name: 'FoodNest',
-                description: `${selectedRestaurantName || 'Restaurant'} - ${orderType} Order`,
-                order_id: rzpOrderData.orderId,
-                prefill: {
-                    name: user?.name || '',
-                    email: user?.email || '',
-                    contact: user?.phoneNumber || ''
-                },
-                theme: { color: '#EA580C' },
-                handler: async (rzpResponse) => {
-                    if (paymentHandled) return;
-                    paymentHandled = true;
-                    try {
-                        const { data: createdOrder } = await api.post('/orders', orderPayload);
-                        const verifyRes = await api.post('/orders/razorpay-verify', {
-                            razorpay_order_id: rzpResponse.razorpay_order_id,
-                            razorpay_payment_id: rzpResponse.razorpay_payment_id,
-                            razorpay_signature: rzpResponse.razorpay_signature,
-                            orderId: createdOrder._id,
-                            paymentMethod: `Razorpay ${paymentMethod}`,
-                            expectedAmount: Number(grandTotal.toFixed(2))
-                        });
-                        if (verifyRes.data?.success) {
-                            toast.success('Payment verified and order confirmed!');
-                            setOrderPlaced(createdOrder._id);
-                            if (typeof clearCart === 'function') clearCart();
-                        } else {
-                            toast.error('Payment signature verification failed.');
-                        }
-                    } catch (verifyErr) {
-                        console.error('Payment verification error:', verifyErr);
-                        toast.error(verifyErr.response?.data?.message || 'Payment verification failed. Contact support if debited.');
-                    } finally {
-                        setIsPlacingOrder(false);
-                    }
-                },
-                modal: {
-                    ondismiss: () => {
-                        if (!paymentHandled) {
-                            toast('Payment cancelled. No order was placed.', { icon: '⚠️' });
-                            setIsPlacingOrder(false);
-                        }
-                    }
-                }
-            };
-
-            const rzp = new window.Razorpay(options);
-            rzp.on('payment.failed', (resp) => {
-                paymentHandled = true;
-                toast.error(resp?.error?.description || 'Payment failed. Please try another method.');
-                setIsPlacingOrder(false);
-            });
-            rzp.open();
+            toast.success('Order placed successfully!');
+            setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
+            if (typeof clearCart === 'function') clearCart();
         } catch (error) {
-            console.error('Razorpay init error:', error);
-            const msg = error.response?.data?.message || error.message || 'Payment gateway unavailable.';
-            toast.error(msg, { duration: 5000 });
+            console.error('Order placement error:', error);
+            toast.error(error.response?.data?.message || error.message || 'Failed to place order.');
+        } finally {
             setIsPlacingOrder(false);
         }
     };
@@ -729,19 +708,145 @@ const Checkout = () => {
                                     </div>
                                 )}
 
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Delivery Address</label>
-                                    <textarea
-                                        required={orderType === 'Delivery'}
-                                        rows="3"
-                                        value={address}
-                                        onChange={(e) => {
-                                            setHasEditedAddress(true);
-                                            setAddress(e.target.value);
-                                        }}
-                                        placeholder="Enter your complete delivery address with landmark details..."
-                                        className="w-full p-4 bg-gray-50 border border-gray-250 rounded-2xl text-sm focus:outline-none focus:border-orange-500 focus:bg-white transition-all text-gray-900 resize-none font-semibold"
-                                    ></textarea>
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest">Delivery Address Details</label>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[11px] font-semibold text-gray-500">
+                                                {customerCoords?.latitude != null ? `GPS: ${customerCoords.latitude.toFixed(4)}, ${customerCoords.longitude.toFixed(4)}` : 'GPS: Using restaurant area'}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (!('geolocation' in navigator)) return;
+                                                    navigator.geolocation.getCurrentPosition(
+                                                        (pos) => {
+                                                            setCustomerCoords({
+                                                                latitude: Number(pos.coords.latitude.toFixed(6)),
+                                                                longitude: Number(pos.coords.longitude.toFixed(6))
+                                                            });
+                                                            toast.success('Delivery GPS updated!');
+                                                        },
+                                                        () => toast.error('Unable to read GPS location'),
+                                                        { enableHighAccuracy: true, timeout: 8000 }
+                                                    );
+                                                }}
+                                                className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold cursor-pointer"
+                                            >
+                                                📍 Use GPS
+                                            </button>
+                                        </div>
+                                    </div>
+                                    {savedAddresses.length > 0 && (
+                                        <div className="flex flex-wrap gap-2">
+                                            {savedAddresses.map((sa, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setDoorNumber(sa.doorNumber || '');
+                                                        setStreetName(sa.streetName || '');
+                                                        setArea(sa.area || '');
+                                                        setCity(sa.city || '');
+                                                        setStateName(sa.state || '');
+                                                        setPinCode(sa.postalCode || '');
+                                                        setAddress(sa.completeAddress || [sa.doorNumber, sa.streetName, sa.area, sa.city, sa.state, sa.postalCode].filter(Boolean).join(', '));
+                                                        if (sa.latitude && sa.longitude) {
+                                                            setCustomerCoords({ latitude: Number(sa.latitude), longitude: Number(sa.longitude) });
+                                                        }
+                                                        setHasEditedAddress(true);
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 text-xs font-bold hover:bg-orange-100 cursor-pointer"
+                                                >
+                                                    📍 {sa.label || `Address ${idx + 1}`}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required={orderType === 'Delivery'}
+                                                value={doorNumber}
+                                                onChange={(e) => { setHasEditedAddress(true); setDoorNumber(e.target.value); }}
+                                                placeholder="Door / Building / Street No"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required={orderType === 'Delivery'}
+                                                value={streetName}
+                                                onChange={(e) => { setHasEditedAddress(true); setStreetName(e.target.value); }}
+                                                placeholder="Street Name"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required={orderType === 'Delivery'}
+                                                value={area}
+                                                onChange={(e) => { setHasEditedAddress(true); setArea(e.target.value); }}
+                                                placeholder="Area / Locality"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required={orderType === 'Delivery'}
+                                                value={city}
+                                                onChange={(e) => { setHasEditedAddress(true); setCity(e.target.value); }}
+                                                placeholder="City"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required={orderType === 'Delivery'}
+                                                value={stateName}
+                                                onChange={(e) => { setHasEditedAddress(true); setStateName(e.target.value); }}
+                                                placeholder="State"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                maxLength={6}
+                                                required={orderType === 'Delivery'}
+                                                value={pinCode}
+                                                onChange={(e) => { setHasEditedAddress(true); setPinCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }}
+                                                placeholder="6-Digit PIN Code"
+                                                className="w-full pl-3.5 pr-7 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-orange-500"
+                                            />
+                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                        </div>
+                                    </div>
+                                    <div className="relative">
+                                        <textarea
+                                            required={orderType === 'Delivery'}
+                                            rows="2"
+                                            value={address}
+                                            onChange={(e) => {
+                                                setHasEditedAddress(true);
+                                                setAddress(e.target.value);
+                                            }}
+                                            placeholder="Complete delivery address & landmark details..."
+                                            className="w-full p-3.5 pr-7 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-orange-500 focus:bg-white transition-all text-gray-900 resize-none font-semibold"
+                                        ></textarea>
+                                        <span className="pointer-events-none absolute right-3 top-3 text-red-500 font-black text-sm">*</span>
+                                    </div>
                                 </div>
                             </div>
                         ) : null}
@@ -972,11 +1077,11 @@ const Checkout = () => {
                                     <div className="flex items-center gap-2.5">
                                         <CreditCard size={20} className="text-orange-600 shrink-0" />
                                         <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
-                                            Razorpay Secure {paymentMethod} Checkout
+                                            Direct {paymentMethod} Checkout
                                         </span>
                                     </div>
                                     <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                                        Click <strong>Place Order</strong> to pay <strong>₹{grandTotal.toFixed(2)}</strong> securely via Razorpay ({paymentMethod}). Your order will be confirmed only after gateway signature verification.
+                                        Click <strong>Place Order</strong> to place your order for <strong>₹{grandTotal.toFixed(2)}</strong> via {paymentMethod}. Payment can be settled directly with the restaurant or delivery executive.
                                     </p>
                                 </div>
                             )}
@@ -1000,13 +1105,17 @@ const Checkout = () => {
                         <div className="space-y-4 mb-6 max-h-64 overflow-y-auto custom-scrollbar pr-2">
                             {cartItems.map(item => (
                                 <div key={item.id} className="flex gap-4">
-                                    <div className="w-16 h-16 rounded-xl bg-gray-50 overflow-hidden shrink-0 border border-gray-100">
-                                        <img 
-                                            src={getItemImage(item)} 
-                                            onError={(e) => { e.target.onerror = null; e.target.src = getItemImage({ ...item, image: '' }); }}
-                                            alt={item.name} 
-                                            className="w-full h-full object-cover" 
-                                        />
+                                    <div className="w-16 h-16 rounded-xl bg-gray-50 overflow-hidden shrink-0 border border-gray-100 flex items-center justify-center">
+                                        {getItemImage(item) ? (
+                                            <img 
+                                                src={getItemImage(item)} 
+                                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                                alt={item.name} 
+                                                className="w-full h-full object-cover" 
+                                            />
+                                        ) : (
+                                            <span className="text-xl opacity-40">🍽️</span>
+                                        )}
                                     </div>
                                     <div className="flex-1 flex flex-col justify-center">
                                         <h4 className="font-bold text-gray-900 text-sm leading-tight">{item.name}</h4>

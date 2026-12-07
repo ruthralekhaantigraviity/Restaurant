@@ -11,7 +11,11 @@ import {
     refundOrder,
     createRazorpayCustomerOrder,
     verifyRazorpayCustomerPayment,
-    updateDeliveryLocation
+    updateDeliveryLocation,
+    cashierApproveOrder,
+    cashierRejectOrder,
+    verifyPickupOtp,
+    submitOrderRatings
 } from '../controllers/orderController.js';
 import { protect, optionalProtect, authorize, checkSubscription, checkBillingModule } from '../middleware/authMiddleware.js';
 
@@ -37,6 +41,14 @@ router.route('/:id/pay').put(optionalProtect, updateOrderToPaid);
 router.route('/:id/status').put(protect, checkSubscription, authorize('SuperAdmin', 'RestaurantAdmin', 'Admin', 'BranchManager', 'Chef', 'Waiter', 'Cashier', 'DeliveryPartner'), updateOrderStatus);
 
 router.route('/:id/location').put(protect, checkSubscription, authorize('SuperAdmin', 'DeliveryPartner', 'RestaurantAdmin', 'Admin', 'BranchManager'), updateDeliveryLocation);
+
+router.route('/:id/cashier-approve').put(protect, checkSubscription, authorize('SuperAdmin', 'RestaurantAdmin', 'Admin', 'BranchManager', 'Cashier'), cashierApproveOrder);
+
+router.route('/:id/cashier-reject').put(protect, checkSubscription, authorize('SuperAdmin', 'RestaurantAdmin', 'Admin', 'BranchManager', 'Cashier'), cashierRejectOrder);
+
+router.route('/:id/verify-pickup-otp').post(protect, checkSubscription, authorize('SuperAdmin', 'RestaurantAdmin', 'Admin', 'BranchManager', 'Cashier', 'DeliveryPartner'), verifyPickupOtp);
+
+router.route('/:id/ratings').post(protect, submitOrderRatings);
 
 router.route('/:id/refund').put(protect, checkSubscription, authorize('SuperAdmin', 'RestaurantAdmin', 'Admin', 'BranchManager', 'Cashier'), refundOrder);
 

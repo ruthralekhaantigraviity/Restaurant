@@ -34,39 +34,25 @@ const FALLBACK_CATEGORY_IMAGES = {
 /**
  * Returns a category or name matched appetizing fallback food image URL
  */
-export const getFallbackFoodImage = (itemOrName) => {
-    let lookup = '';
-    if (typeof itemOrName === 'string') {
-        lookup = itemOrName.toLowerCase();
-    } else if (itemOrName && typeof itemOrName === 'object') {
-        lookup = `${itemOrName.name || ''} ${itemOrName.category || ''} ${itemOrName.cuisine || ''}`.toLowerCase();
-    }
-
-    for (const [key, url] of Object.entries(FALLBACK_CATEGORY_IMAGES)) {
-        if (key !== 'default' && lookup.includes(key)) {
-            return url;
-        }
-    }
-    return FALLBACK_CATEGORY_IMAGES.default;
-};
+export const getFallbackFoodImage = () => null;
 
 /**
  * Resolves a dish or item image, fixing localhost issues on mobile and handling relative paths
  */
 export const getItemImage = (item) => {
-    if (!item) return getFallbackFoodImage('default');
+    if (!item) return null;
 
     let imgUrl = typeof item === 'string'
         ? item.trim()
         : (item.image || item.img || item.imageUrl || item.picture || '').trim();
 
     if (!imgUrl || imgUrl === 'null' || imgUrl === 'undefined') {
-        return getFallbackFoodImage(item);
+        return null;
     }
 
     // Reject HTML search URLs (e.g. Bing or Google Search page links)
     if (imgUrl.includes('.html') || imgUrl.includes('/images/search?') || imgUrl.includes('bing.com/images/search')) {
-        return getFallbackFoodImage(item);
+        return null;
     }
 
     // Base64 Data URL is completely self-contained
@@ -103,5 +89,5 @@ export const getItemImage = (item) => {
         return `${backendBase}${imgUrl}`;
     }
 
-    return getFallbackFoodImage(item);
+    return null;
 };

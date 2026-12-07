@@ -4,7 +4,7 @@ import axios from 'axios';
 import { 
     Truck, Power, User, MapPin, Phone, MessageSquare, DollarSign, 
     CheckCircle2, Clock, Navigation, AlertTriangle, ArrowUpRight, 
-    LogOut, Calendar, Wallet, ListTodo, ShieldCheck, Award, ChevronRight, KeyRound, Lock, X
+    LogOut, Calendar, Wallet, ListTodo, ShieldCheck, Award, ChevronRight, KeyRound, Lock, X, QrCode
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +23,15 @@ const DeliveryPartnerDashboard = () => {
     const [profile, setProfile] = useState(null);
     const [assignedOrders, setAssignedOrders] = useState([]);
     const [earnings, setEarnings] = useState(null);
+    const [dismissedPopupIds, setDismissedPopupIds] = useState([]);
+    const [popupTick, setPopupTick] = useState(Date.now());
+    const [bankForm, setBankForm] = useState({ accountHolderName: '', accountNumber: '', bankName: '', ifscCode: '', upiId: '' });
+    const [isEditingBank, setIsEditingBank] = useState(false);
+    const [savingBank, setSavingBank] = useState(false);
+    const [ratingOrder, setRatingOrder] = useState(null);
+    const [customerRatingVal, setCustomerRatingVal] = useState(5);
+    const [customerRatingReview, setCustomerRatingReview] = useState('');
+    const [submittingCustomerRating, setSubmittingCustomerRating] = useState(false);
     const [withdrawals, setWithdrawals] = useState([]);
     const [activeSection, setActiveSection] = useState('tasks'); // tasks, earnings, profile
     const [loading, setLoading] = useState(true);
@@ -115,26 +124,28 @@ const DeliveryPartnerDashboard = () => {
         };
     }, [authUser]);
 
-    // Live Geolocation watchPosition for active runs
+    // Live Geolocation watchPosition for active runs & periodic partner location sync while Online
     useEffect(() => {
-        if (!assignedOrders || assignedOrders.length === 0) return;
-        const activeOrder = assignedOrders.find(o => ['Accepted', 'Picked Up', 'On the Way'].includes(o.deliveryStatus));
-        if (!activeOrder) return;
+        if (profile?.status !== 'Online' && (!assignedOrders || !assignedOrders.some(o => ['Accepted', 'Picked Up', 'On the Way'].includes(o.deliveryStatus)))) {
+            return;
+        }
+        const activeOrder = (assignedOrders || []).find(o => ['Accepted', 'Picked Up', 'On the Way'].includes(o.deliveryStatus));
 
         if ('geolocation' in navigator) {
-            let lastUpdate = 0;
+            let lastOrderUpdate = 0;
+            let lastPartnerUpdate = 0;
             const watchId = navigator.geolocation.watchPosition(
                 (position) => {
                     const now = Date.now();
-                    // Throttle updates to every 4 seconds to prevent excessive requests
-                    if (now - lastUpdate < 4000) return;
-                    lastUpdate = now;
-
                     const { latitude, longitude } = position.coords;
-                    
-                    // Call API to update location in database & broadcast
-                    if (client) {
+
+                    if (client && activeOrder && now - lastOrderUpdate >= 4000) {
+                        lastOrderUpdate = now;
                         client.put(`/orders/${activeOrder._id}/location`, { latitude, longitude }).catch(() => {});
+                    }
+                    if (client && profile?.status === 'Online' && now - lastPartnerUpdate >= 20000) {
+                        lastPartnerUpdate = now;
+                        client.put('/delivery/profile/location', { latitude, longitude }).catch(() => {});
                     }
                 },
                 (error) => {
@@ -147,6 +158,14 @@ const DeliveryPartnerDashboard = () => {
                 navigator.geolocation.clearWatch(watchId);
             };
         }
+    }, [assignedOrders, profile?.status]);
+
+    // 1-second tick for incoming order acceptance countdown
+    useEffect(() => {
+        const hasPendingReq = assignedOrders.some(o => o.deliveryStatus === 'Pending Assignment' && !o.deliveryPartner);
+        if (!hasPendingReq) return;
+        const timer = setInterval(() => setPopupTick(Date.now()), 1000);
+        return () => clearInterval(timer);
     }, [assignedOrders]);
 
     useEffect(() => {
@@ -194,15 +213,133 @@ const DeliveryPartnerDashboard = () => {
         return () => clearInterval(interval);
     }, [isSimulating]);
 
+    const resolvePartnerCoordinates = async () => {
+        if ('geolocation' in navigator) {
+            try {
+                const pos = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 8000,
+                        maximumAge: 60000
+                    });
+                });
+                return { latitude: pos.coords.latitude, longitude: pos.coords.longitude, source: 'gps' };
+            } catch (geoErr) {
+                if (geoErr?.code === 1) {
+                    return { denied: true };
+                }
+            }
+        }
+        // Fallback when desktop/OS has no GPS hardware: keep saved partner location or assigned restaurant coordinates
+        if (profile?.currentLocation?.latitude != null && profile?.currentLocation?.longitude != null) {
+            return { latitude: profile.currentLocation.latitude, longitude: profile.currentLocation.longitude, source: 'saved' };
+        }
+        const restLoc = profile?.restaurantId?.deliverySettings?.location;
+        if (restLoc?.latitude != null && restLoc?.longitude != null) {
+            return { latitude: restLoc.latitude, longitude: restLoc.longitude, source: 'restaurant' };
+        }
+        return null;
+    };
+
     const handleToggleStatus = async () => {
         if (!client || !profile) return;
         const nextStatus = profile.status === 'Online' ? 'Offline' : 'Online';
+        let coords = {};
+        if (nextStatus === 'Online') {
+            const resolved = await resolvePartnerCoordinates();
+            if (resolved?.denied) {
+                toast.error('Location permission denied — please allow location in browser settings');
+            } else if (resolved?.latitude != null && resolved?.longitude != null) {
+                coords = { latitude: resolved.latitude, longitude: resolved.longitude };
+            }
+        }
         try {
-            await client.put('/delivery/profile/status', { status: nextStatus });
-            setProfile(prev => ({ ...prev, status: nextStatus }));
-            toast.success(`You are now ${nextStatus}`);
+            const res = await client.put('/delivery/profile/status', { status: nextStatus, ...coords });
+            setProfile(prev => ({ ...prev, status: nextStatus, ...(res.data?.currentLocation ? { currentLocation: res.data.currentLocation, locationUpdatedAt: res.data.locationUpdatedAt } : {}) }));
+            toast.success(`You are now ${nextStatus}${coords.latitude ? ' (Location synced)' : ''}`);
+            loadData();
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to toggle status');
+        }
+    };
+
+    const [pickupOtpInputs, setPickupOtpInputs] = useState({});
+
+    const handleRequestPickupOtp = async (orderId) => {
+        if (!client) return;
+        try {
+            const res = await client.post(`/delivery/orders/${orderId}/request-pickup-otp`);
+            toast.success(res.data?.message || 'Pickup OTP requested! Check with the Cashier.');
+            loadData();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to request Pickup OTP');
+        }
+    };
+
+    const handleVerifyPickupOtp = async (orderId) => {
+        const otp = String(pickupOtpInputs[orderId] || '').trim();
+        if (otp.length < 4) {
+            toast.error('Enter the 4-digit Pickup OTP shown on Cashier Dashboard');
+            return;
+        }
+        if (!client) return;
+        try {
+            await client.post(`/orders/${orderId}/verify-pickup-otp`, { otp });
+            toast.success('Pickup OTP verified! Order collected.');
+            setPickupOtpInputs(prev => ({ ...prev, [orderId]: '' }));
+            loadData();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Invalid Pickup OTP');
+        }
+    };
+
+    const handleRequestDeliveryOtp = async (orderId) => {
+        if (!client) return;
+        try {
+            const res = await client.post(`/delivery/orders/${orderId}/request-delivery-otp`);
+            toast.success(res.data?.message || 'Delivery OTP sent to Customer!');
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to request Delivery OTP');
+        }
+    };
+
+    const isSuperAdminManaged = profile?.registeredByRole === 'SuperAdmin' || profile?.partnerType === 'Independent' || !profile?.restaurantId;
+    const bankReviewerLabel = isSuperAdminManaged ? 'Super Admin' : 'Restaurant Owner';
+
+    const handleSaveBankDetails = async (e) => {
+        e.preventDefault();
+        if (!client || savingBank) return;
+        setSavingBank(true);
+        try {
+            const res = await client.put('/delivery/bank-details', bankForm);
+            setProfile(prev => ({ ...prev, ...res.data }));
+            setIsEditingBank(false);
+            toast.success(`Bank details submitted for ${bankReviewerLabel} review!`);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to submit bank details');
+        } finally {
+            setSavingBank(false);
+        }
+    };
+
+    const handleSubmitCustomerRating = async (e) => {
+        e.preventDefault();
+        if (!client || !ratingOrder || submittingCustomerRating) return;
+        setSubmittingCustomerRating(true);
+        try {
+            await client.post(`/delivery/orders/${ratingOrder._id}/rate-customer`, {
+                rating: customerRatingVal,
+                behaviour: customerRatingVal,
+                review: customerRatingReview
+            });
+            toast.success('Customer rating submitted!');
+            setRatingOrder(null);
+            setCustomerRatingReview('');
+            loadData();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to submit customer rating');
+        } finally {
+            setSubmittingCustomerRating(false);
         }
     };
 
@@ -483,11 +620,17 @@ const DeliveryPartnerDashboard = () => {
                                             <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-slate-700 dark:text-slate-300 pt-1 text-left">
                                                 <div className="space-y-1 min-w-0 pr-1.5 flex-1">
                                                     <span className="text-[9px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block font-bold">Restaurant Pickup</span>
-                                                    <p className="truncate text-slate-900 dark:text-white font-extrabold">{profile?.restaurantId?.name || order.restaurantName || 'Main Kitchen Outlet'}</p>
+                                                    <p className="truncate text-slate-900 dark:text-white font-extrabold">{order.restaurantId?.name || profile?.restaurantId?.name || order.restaurantName || 'Main Kitchen Outlet'}</p>
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                                        📍 {order.restaurantDistanceKm != null ? `${order.restaurantDistanceKm} km radius` : 'Enable GPS for radius'}
+                                                    </span>
                                                 </div>
                                                 <div className="space-y-1 text-right">
                                                     <span className="text-[9px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block font-bold">Customer Destination</span>
                                                     <p className="truncate text-slate-900 dark:text-white font-extrabold">{order.shippingAddress?.address || 'Customer Location'}</p>
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                                                        🏠 {order.customerDistanceKm ?? order.deliveryDistance ?? 0} km delivery
+                                                    </span>
                                                 </div>
                                             </div>
 
@@ -543,35 +686,73 @@ const DeliveryPartnerDashboard = () => {
                                                 )}
 
                                                 {order.deliveryStatus === 'Accepted' && (
-                                                    (order.status === 'Ready' || order.status === 'Ready for Pickup' || order.status === 'Out for Delivery') ? (
+                                                    order.pickupOtpVerified ? (
                                                         <button
                                                             onClick={() => handleUpdateOrderStatus(order._id, 'Picked Up')}
                                                             className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl text-xs font-black tracking-wider uppercase transition-all shadow-md shadow-emerald-500/10 cursor-pointer active:scale-98"
                                                         >
-                                                            Collect Food (Confirm Pickup)
+                                                            Confirm Food Collected
                                                         </button>
                                                     ) : (
-                                                        <div className="text-center p-3.5 bg-slate-100 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs font-black text-slate-500 tracking-wide flex items-center justify-center gap-1.5">
-                                                            <Clock size={12} className="animate-spin text-slate-500" /> Kitchen is preparing order...
+                                                        <div className="space-y-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 p-3 rounded-2xl">
+                                                            <div className="flex gap-2">
+                                                                <input
+                                                                    type="tel"
+                                                                    inputMode="numeric"
+                                                                    maxLength={4}
+                                                                    placeholder="Enter Cashier OTP"
+                                                                    value={pickupOtpInputs[order._id] || ''}
+                                                                    onChange={(e) => setPickupOtpInputs(prev => ({ ...prev, [order._id]: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
+                                                                    className="flex-1 px-3 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono font-black tracking-widest text-center text-indigo-700 dark:text-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleVerifyPickupOtp(order._id)}
+                                                                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
+                                                                >
+                                                                    Verify &amp; Collect
+                                                                </button>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleRequestPickupOtp(order._id)}
+                                                                className="w-full py-2 bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 rounded-xl text-[11px] font-bold tracking-wide uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                                            >
+                                                                <KeyRound size={13} /> Request / Refresh Cashier OTP
+                                                            </button>
                                                         </div>
                                                     )
                                                 )}
 
                                                 {(order.deliveryStatus === 'Picked Up' || order.deliveryStatus === 'On the Way') && (
-                                                    <div className="space-y-2.5 min-w-0 pr-1.5 flex-1">
+                                                    <div className="space-y-2.5 w-full">
                                                         {order.deliveryStatus === 'Picked Up' && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => handleUpdateOrderStatus(order._id, 'On the Way')}
-                                                                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-black tracking-wider uppercase transition-all shadow-md cursor-pointer active:scale-98"
+                                                                className="w-full px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-2xl text-xs font-extrabold tracking-wide uppercase transition-all cursor-pointer active:scale-98 flex items-center justify-center gap-2"
                                                             >
-                                                                Start Transit (Mark On the Way)
+                                                                <Navigation size={16} className="shrink-0 text-blue-600" />
+                                                                <span>Start Transit (On the Way)</span>
+                                                            </button>
+                                                        )}
+                                                        {String(order.paymentMethod || '').toLowerCase().includes('cash') && !order.isPaid && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleOpenOtpModal(order)}
+                                                                className="w-full px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-2xl text-xs font-extrabold tracking-wide uppercase transition-all cursor-pointer active:scale-98 flex items-center justify-center gap-2"
+                                                            >
+                                                                <QrCode size={16} className="shrink-0 text-amber-600" />
+                                                                <span>Show COD QR (₹{Number(order.totalPrice || 0).toFixed(2)})</span>
                                                             </button>
                                                         )}
                                                         <button
+                                                            type="button"
                                                             onClick={() => handleOpenOtpModal(order)}
-                                                            className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white rounded-2xl text-xs font-black tracking-wider uppercase transition-all shadow-lg shadow-emerald-500/15 cursor-pointer active:scale-98 flex items-center justify-center gap-2"
+                                                            className="w-full px-4 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-2xl text-xs font-extrabold tracking-wide uppercase transition-all cursor-pointer active:scale-98 flex items-center justify-center gap-2"
                                                         >
-                                                            <ShieldCheck size={16} /> Complete Delivery (Verify Customer OTP)
+                                                            <ShieldCheck size={16} className="shrink-0 text-emerald-600" />
+                                                            <span>Complete Delivery (Verify OTP)</span>
                                                         </button>
                                                     </div>
                                                 )}
@@ -629,23 +810,41 @@ const DeliveryPartnerDashboard = () => {
                         <div className="lg:col-span-1 space-y-6">
                             <h3 className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest pl-1 text-left">Metrics</h3>
                             
-                            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 sm:gap-4">
-                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-5 rounded-3xl sm:rounded-[2.2rem] flex items-center gap-2.5 sm:gap-3.5 shadow-xl text-left min-w-0">
-                                    <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-inner shrink-0">
-                                        <Wallet size={18} className="sm:w-5 sm:h-5" />
+                            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-4 rounded-3xl flex items-center gap-2.5 shadow-xl text-left min-w-0">
+                                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                                        <Wallet size={18} />
                                     </div>
                                     <div className="min-w-0">
-                                        <span className="text-[9px] sm:text-[10px] text-slate-500 font-black block uppercase tracking-wider">Wallet</span>
-                                        <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.walletBalance || 0}</h3>
+                                        <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Available</span>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.walletBalance || 0}</h3>
                                     </div>
                                 </div>
-                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-5 rounded-3xl sm:rounded-[2.2rem] flex items-center gap-2.5 sm:gap-3.5 shadow-xl text-left min-w-0">
-                                    <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shadow-inner shrink-0">
-                                        <DollarSign size={18} className="sm:w-5 sm:h-5" />
+                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-4 rounded-3xl flex items-center gap-2.5 shadow-xl text-left min-w-0">
+                                    <div className="p-2.5 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shrink-0">
+                                        <DollarSign size={18} />
                                     </div>
                                     <div className="min-w-0">
-                                        <span className="text-[9px] sm:text-[10px] text-slate-500 font-black block uppercase tracking-wider font-sans">Earnings</span>
-                                        <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.totalEarnings || 0}</h3>
+                                        <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Total Earned</span>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.totalEarnings || 0}</h3>
+                                    </div>
+                                </div>
+                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-4 rounded-3xl flex items-center gap-2.5 shadow-xl text-left min-w-0">
+                                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                                        <Clock size={18} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Pending</span>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.pendingEarnings || 0}</h3>
+                                    </div>
+                                </div>
+                                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-4 rounded-3xl flex items-center gap-2.5 shadow-xl text-left min-w-0">
+                                    <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                                        <ArrowUpRight size={18} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Withdrawn</span>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.withdrawnAmount || 0}</h3>
                                     </div>
                                 </div>
                             </div>
@@ -680,12 +879,47 @@ const DeliveryPartnerDashboard = () => {
                                                 </div>
                                                 <p className="text-[9px] text-slate-500 font-medium pl-3">{new Date(h.updatedAt).toLocaleString()}</p>
                                             </div>
-                                            <div className="text-right">
-                                                <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">₹{h.deliveryCharge}</span>
-                                                <p className="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">Paid</p>
+                                            <div className="text-right space-y-1">
+                                                <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm block">₹{h.deliveryCharge}</span>
+                                                {!h.partnerRatedCustomer ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setRatingOrder(h); setCustomerRatingVal(5); setCustomerRatingReview(''); }}
+                                                        className="text-[9px] font-black text-amber-600 hover:underline cursor-pointer"
+                                                    >
+                                                        ★ Rate Customer
+                                                    </button>
+                                                ) : (
+                                                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-wider">Rated {h.partnerToCustomerRating?.rating || 5}★</p>
+                                                )}
                                             </div>
                                         </div>
                                     ))
+                                )}
+                            </div>
+
+                            {/* Withdrawal History */}
+                            <div className="pt-4 space-y-3">
+                                <h3 className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest px-1 text-left">Withdrawal Requests</h3>
+                                {withdrawals.length === 0 ? (
+                                    <div className="p-5 bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-500 text-center">No withdrawal requests yet.</div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {withdrawals.map(w => (
+                                            <div key={w._id} className="p-3.5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center justify-between text-left">
+                                                <div>
+                                                    <p className="text-xs font-black text-slate-900 dark:text-white">₹{w.amount}</p>
+                                                    <p className="text-[10px] text-slate-500">{new Date(w.createdAt).toLocaleString()}</p>
+                                                    {w.rejectionReason && <p className="text-[10px] text-rose-500 mt-0.5">{w.rejectionReason}</p>}
+                                                </div>
+                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                                                    w.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' :
+                                                    w.status === 'Approved' ? 'bg-blue-100 text-blue-700' :
+                                                    w.status === 'Rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                                                }`}>{w.status}</span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
                         </div>
@@ -747,22 +981,92 @@ const DeliveryPartnerDashboard = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
                                     <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-1">
                                         <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Delivery Success Rate</span>
-                                        <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">99.2%</h4>
-                                        <p className="text-[9px] text-slate-500">Top 5% among branch partners this week</p>
+                                        <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                                            {(() => {
+                                                const completed = (earnings?.history || []).filter(o => o.deliveryStatus === 'Delivered').length;
+                                                const cancelled = (earnings?.history || []).filter(o => o.deliveryStatus === 'Cancelled').length;
+                                                const total = completed + cancelled;
+                                                return total > 0 ? `${Math.round((completed / total) * 100)}%` : '0%';
+                                            })()}
+                                        </h4>
+                                        <p className="text-[9px] text-slate-500">
+                                            {(earnings?.history || []).filter(o => o.deliveryStatus === 'Delivered').length} completed deliveries
+                                        </p>
                                     </div>
 
                                     <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-1">
                                         <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Average Ratings</span>
-                                        <h4 className="text-2xl font-black text-teal-600 dark:text-teal-400">4.9 ★</h4>
-                                        <p className="text-[9px] text-slate-500">Excellent feedback on behavior & timeliness</p>
+                                        <h4 className="text-2xl font-black text-teal-600 dark:text-teal-400">
+                                            {profile?.totalRatings > 0 ? `${Number(profile.averageRating || 0).toFixed(1)} ★` : '0.0 ★'}
+                                        </h4>
+                                        <p className="text-[9px] text-slate-500">
+                                            {profile?.totalRatings > 0 ? `Based on ${profile.totalRatings} customer ratings` : 'No customer ratings yet'}
+                                        </p>
                                     </div>
                                 </div>
 
-                                <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl text-left space-y-2">
-                                    <h4 className="text-xs font-black text-slate-800 dark:text-slate-300 uppercase tracking-wider">System notifications</h4>
-                                    <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed font-semibold">
-                                        🚨 <strong>Rain Surcharge Active:</strong> High precipitation alert in branch limits. Delivery per-KM fees are increased by ₹15 for all runs accepted between 6:00 PM and 10:00 PM today.
-                                    </p>
+                                <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl text-left space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">Bank Account &amp; Payout Details</h4>
+                                            <p className="text-[10px] text-slate-500 mt-0.5">
+                                                Status: <span className="font-bold text-slate-800 dark:text-white">{profile.bankReviewStatus || 'Not Configured'}</span>
+                                                {' • '}Reviewed by: <span className="font-bold text-emerald-700 dark:text-emerald-400">{bankReviewerLabel}</span>
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const src = profile.bankDetails || {};
+                                                setBankForm({
+                                                    accountHolderName: src.accountHolderName || '',
+                                                    accountNumber: src.accountNumber || '',
+                                                    bankName: src.bankName || '',
+                                                    ifscCode: src.ifscCode || '',
+                                                    upiId: src.upiId || ''
+                                                });
+                                                setIsEditingBank(prev => !prev);
+                                            }}
+                                            className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                                        >
+                                            {isEditingBank ? 'Cancel' : (profile.bankDetails?.accountNumber || profile.bankDetails?.upiId ? 'Edit Bank Details' : 'Add Bank Details')}
+                                        </button>
+                                    </div>
+                                    {profile.bankReviewStatus === 'Pending Review' && (
+                                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-semibold">
+                                            Your bank detail update is pending {bankReviewerLabel} review. Existing approved details remain active until approved.
+                                        </p>
+                                    )}
+                                    {profile.bankReviewStatus === 'Rejected' && profile.bankRejectionReason && (
+                                        <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5 font-semibold">
+                                            Rejected: {profile.bankRejectionReason}
+                                        </p>
+                                    )}
+                                    {(profile.bankDetails?.accountNumber || profile.bankDetails?.upiId) && !isEditingBank && (
+                                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                            <div><span className="text-slate-400 block">Holder</span><strong>{profile.bankDetails.accountHolderName}</strong></div>
+                                            <div><span className="text-slate-400 block">Bank</span><strong>{profile.bankDetails.bankName || '—'}</strong></div>
+                                            <div><span className="text-slate-400 block">Account</span><strong>{profile.bankDetails.accountNumber || '—'}</strong></div>
+                                            <div><span className="text-slate-400 block">UPI / IFSC</span><strong>{profile.bankDetails.upiId || profile.bankDetails.ifscCode || '—'}</strong></div>
+                                        </div>
+                                    )}
+                                    {isEditingBank && (
+                                        <form onSubmit={handleSaveBankDetails} className="space-y-2.5 pt-1">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <div className="relative">
+                                                    <input required placeholder="Account Holder Name" value={bankForm.accountHolderName} onChange={e => setBankForm({ ...bankForm, accountHolderName: e.target.value })} className="w-full pl-3 pr-7 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-red-500 font-black text-sm">*</span>
+                                                </div>
+                                                <input placeholder="Bank Name" value={bankForm.bankName} onChange={e => setBankForm({ ...bankForm, bankName: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                                                <input placeholder="Account Number" value={bankForm.accountNumber} onChange={e => setBankForm({ ...bankForm, accountNumber: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                                                <input placeholder="IFSC Code" value={bankForm.ifscCode} onChange={e => setBankForm({ ...bankForm, ifscCode: e.target.value.toUpperCase() })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                                                <input placeholder="UPI ID (optional)" value={bankForm.upiId} onChange={e => setBankForm({ ...bankForm, upiId: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                                            </div>
+                                            <button type="submit" disabled={savingBank} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">
+                                                {savingBank ? 'Submitting...' : `Submit for ${bankReviewerLabel} Review`}
+                                            </button>
+                                        </form>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -899,7 +1203,11 @@ const DeliveryPartnerDashboard = () => {
                         {/* Google Maps Directions Action Buttons */}
                         <div className="grid grid-cols-2 gap-3 pt-1">
                             <a
-                                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedTrackingOrder?.shippingAddress?.address || assignedOrders[0]?.shippingAddress?.address || 'Restaurant Customer Destination')}`}
+                                href={
+                                    selectedTrackingOrder?.customerLocation?.latitude && selectedTrackingOrder?.customerLocation?.longitude
+                                        ? `https://www.google.com/maps/dir/?api=1&destination=${selectedTrackingOrder.customerLocation.latitude},${selectedTrackingOrder.customerLocation.longitude}`
+                                        : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedTrackingOrder?.shippingAddress?.address || assignedOrders[0]?.shippingAddress?.address || 'Customer Destination')}`
+                                }
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 active:scale-95 transition-all cursor-pointer"
@@ -908,7 +1216,11 @@ const DeliveryPartnerDashboard = () => {
                             </a>
 
                             <a
-                                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedTrackingOrder.shippingAddress?.address || selectedTrackingOrder.shippingAddress?.city || 'Customer Destination')}`}
+                                href={
+                                    selectedTrackingOrder?.restaurantLocation?.latitude && selectedTrackingOrder?.restaurantLocation?.longitude
+                                        ? `https://www.google.com/maps/dir/?api=1&destination=${selectedTrackingOrder.restaurantLocation.latitude},${selectedTrackingOrder.restaurantLocation.longitude}`
+                                        : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedTrackingOrder?.restaurantId?.address || selectedTrackingOrder?.restaurantId?.name || 'Restaurant Pickup')}`
+                                }
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
@@ -921,15 +1233,15 @@ const DeliveryPartnerDashboard = () => {
                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/60 text-center">
                             <div>
                                 <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Distance</span>
-                                <strong className="text-xs font-black text-slate-900 dark:text-slate-200">{simDistance} km</strong>
+                                <strong className="text-xs font-black text-slate-900 dark:text-slate-200">{selectedTrackingOrder?.customerDistanceKm ?? selectedTrackingOrder?.deliveryDistance ?? 0} km</strong>
                             </div>
                             <div>
-                                <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">EST. ETA</span>
-                                <strong className="text-xs font-black text-slate-900 dark:text-slate-200">{simEta} Mins</strong>
+                                <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Earning</span>
+                                <strong className="text-xs font-black text-emerald-600">₹{selectedTrackingOrder?.partnerEarning ?? selectedTrackingOrder?.deliveryCharge ?? 30}</strong>
                             </div>
                             <div>
                                 <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Map Engine</span>
-                                <strong className="text-xs font-black text-emerald-600 dark:text-emerald-400 font-mono">OpenStreetMap</strong>
+                                <strong className="text-xs font-black text-emerald-600 dark:text-emerald-400 font-mono">OSM + Google</strong>
                             </div>
                         </div>
 
@@ -958,11 +1270,47 @@ const DeliveryPartnerDashboard = () => {
                             </div>
                         </div>
 
-                        <div className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                        {/* Restaurant UPI QR Scanner for Cash on Delivery */}
+                        {String(selectedOtpOrder.paymentMethod || '').toLowerCase().includes('cash') && !selectedOtpOrder.isPaid && (() => {
+                            const restName = selectedOtpOrder.restaurantId?.name || profile?.restaurantId?.name || 'Restaurant';
+                            const fallbackSlug = restName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'restaurant';
+                            const upiId = selectedOtpOrder.restaurantId?.restaurantConfig?.upiId || profile?.restaurantId?.restaurantConfig?.upiId || `${fallbackSlug}@upi`;
+                            const amount = Number(selectedOtpOrder.totalPrice || 0).toFixed(2);
+                            const orderRef = selectedOtpOrder._id.substring(selectedOtpOrder._id.length - 6).toUpperCase();
+                            const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(restName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(`Order #${orderRef}`)}`;
+                            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUri)}`;
+                            return (
+                                <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex flex-col items-center text-center space-y-2">
+                                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                                        <QrCode size={15} /> Scan &amp; Pay Restaurant (COD)
+                                    </div>
+                                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                                        Collect <strong className="text-slate-900 dark:text-white">₹{amount}</strong> for <strong>{restName}</strong>
+                                    </p>
+                                    <img
+                                        src={qrUrl}
+                                        alt={`UPI QR for ${restName}`}
+                                        className="w-40 h-40 rounded-xl border border-emerald-200 bg-white p-1.5 shadow-sm"
+                                    />
+                                    <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                                        UPI: {upiId}
+                                    </span>
+                                </div>
+                            );
+                        })()}
+
+                        <div className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl text-xs text-amber-800 dark:text-amber-300 space-y-2">
                             <p className="font-bold flex items-center gap-1.5">
                                 <ShieldCheck size={14} className="text-amber-600 dark:text-amber-400" /> Enter 4-Digit Customer OTP
                             </p>
                             <p className="text-[11px] opacity-90">Please ask the customer for the OTP displayed on their order tracking dashboard before handing over the food package.</p>
+                            <button
+                                type="button"
+                                onClick={() => handleRequestDeliveryOtp(selectedOtpOrder._id)}
+                                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black cursor-pointer"
+                            >
+                                Request / Resend Delivery OTP to Customer
+                            </button>
                         </div>
 
                         <form onSubmit={handleVerifyAndDeliver} className="space-y-4 min-w-0 pr-1.5 flex-1">
@@ -1032,15 +1380,17 @@ const DeliveryPartnerDashboard = () => {
                                 <div>
                                     <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Phone Number</span>
                                     <p className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
-                                        {selectedPhoneOrder.shippingAddress?.phone || selectedPhoneOrder.user?.phoneNumber || selectedPhoneOrder.user?.phone || '9876543210'}
+                                        {selectedPhoneOrder.customerPhone || selectedPhoneOrder.shippingAddress?.phone || selectedPhoneOrder.user?.phoneNumber || 'Not available'}
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        const p = selectedPhoneOrder.shippingAddress?.phone || selectedPhoneOrder.user?.phoneNumber || selectedPhoneOrder.user?.phone || '9876543210';
-                                        navigator.clipboard.writeText(p);
-                                        toast.success('Phone number copied to clipboard!');
+                                        const p = selectedPhoneOrder.customerPhone || selectedPhoneOrder.shippingAddress?.phone || selectedPhoneOrder.user?.phoneNumber || '';
+                                        if (p) {
+                                            navigator.clipboard.writeText(p);
+                                            toast.success('Phone number copied to clipboard!');
+                                        }
                                     }}
                                     className="px-3 py-1.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 rounded-xl transition-all"
                                 >
@@ -1143,6 +1493,81 @@ const DeliveryPartnerDashboard = () => {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+            {/* INCOMING DELIVERY REQUEST POPUP */}
+            {(() => {
+                const incomingOrder = assignedOrders.find(o => o.deliveryStatus === 'Pending Assignment' && !o.deliveryPartner && !dismissedPopupIds.includes(o._id));
+                if (!incomingOrder) return null;
+                const deadline = incomingOrder.deliveryFallbackAt ? new Date(incomingOrder.deliveryFallbackAt).getTime() : (new Date(incomingOrder.createdAt).getTime() + 5 * 60 * 1000);
+                const remainingSec = Math.max(0, Math.floor((deadline - popupTick) / 1000));
+                const mins = Math.floor(remainingSec / 60);
+                const secs = String(remainingSec % 60).padStart(2, '0');
+                return (
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
+                        <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-emerald-500 p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4 text-left">
+                            <div className="flex items-center justify-between">
+                                <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">New Delivery Request</span>
+                                <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">⏱ {mins}:{secs}</span>
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white">{incomingOrder.restaurantId?.name || 'Restaurant'}</h3>
+                                <p className="text-xs text-slate-500 mt-0.5">{incomingOrder.restaurantId?.address || 'Pickup Location'}</p>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-center text-xs">
+                                <div><span className="text-[10px] text-slate-400 block">To Restaurant</span><strong>{incomingOrder.restaurantDistanceKm ?? '—'} km</strong></div>
+                                <div><span className="text-[10px] text-slate-400 block">To Customer</span><strong>{incomingOrder.customerDistanceKm ?? incomingOrder.deliveryDistance ?? 0} km</strong></div>
+                                <div><span className="text-[10px] text-slate-400 block">Earning</span><strong className="text-emerald-600">₹{incomingOrder.partnerEarning ?? incomingOrder.deliveryCharge ?? 30}</strong></div>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs space-y-1">
+                                <p className="font-bold text-slate-900 dark:text-white">Customer: {incomingOrder.customerName || 'Customer'}</p>
+                                <p className="text-slate-600 dark:text-slate-300">{incomingOrder.shippingAddress?.address || 'Customer Delivery Address'}</p>
+                            </div>
+                            <div className="flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => { setDismissedPopupIds(prev => [...prev, incomingOrder._id]); handleUpdateOrderStatus(incomingOrder._id, 'Rejected'); }}
+                                    className="flex-1 py-3 rounded-2xl bg-rose-50 text-rose-600 font-black text-xs uppercase cursor-pointer border border-rose-200"
+                                >
+                                    Reject
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setDismissedPopupIds(prev => [...prev, incomingOrder._id]); handleUpdateOrderStatus(incomingOrder._id, 'Accepted'); }}
+                                    className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase cursor-pointer shadow-lg"
+                                >
+                                    Accept Order
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
+
+            {/* RATE CUSTOMER MODAL */}
+            {ratingOrder && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+                    <form onSubmit={handleSubmitCustomerRating} className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 text-left border border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-base font-black text-slate-900 dark:text-white">Rate Customer Experience</h3>
+                            <button type="button" onClick={() => setRatingOrder(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                        </div>
+                        <div className="flex items-center justify-center gap-2 py-2">
+                            {[1, 2, 3, 4, 5].map(s => (
+                                <button key={s} type="button" onClick={() => setCustomerRatingVal(s)} className={`text-2xl cursor-pointer ${customerRatingVal >= s ? 'text-amber-400' : 'text-slate-300'}`}>★</button>
+                            ))}
+                        </div>
+                        <textarea
+                            rows={2}
+                            value={customerRatingReview}
+                            onChange={e => setCustomerRatingReview(e.target.value)}
+                            placeholder="Optional feedback about customer..."
+                            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                        />
+                        <button type="submit" disabled={submittingCustomerRating} className="w-full py-3 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase cursor-pointer">
+                            {submittingCustomerRating ? 'Submitting...' : 'Submit Rating'}
+                        </button>
+                    </form>
                 </div>
             )}
         </div>

@@ -746,14 +746,20 @@ const DeliveryPartnerDashboard = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
                                     <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-1">
                                         <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Delivery Success Rate</span>
-                                        <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">99.2%</h4>
-                                        <p className="text-[9px] text-slate-500">Top 5% among branch partners this week</p>
+                                        <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                                            {profile?.totalDeliveries > 0 ? '100%' : '0%'}
+                                        </h4>
+                                        <p className="text-[9px] text-slate-500">{profile?.totalDeliveries || 0} completed deliveries</p>
                                     </div>
 
                                     <div className="p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-1">
                                         <span className="text-[9px] text-slate-500 uppercase tracking-wider block font-bold">Average Ratings</span>
-                                        <h4 className="text-2xl font-black text-teal-600 dark:text-teal-400">4.9 ★</h4>
-                                        <p className="text-[9px] text-slate-500">Excellent feedback on behavior & timeliness</p>
+                                        <h4 className="text-2xl font-black text-teal-600 dark:text-teal-400">
+                                            {profile?.totalRatings > 0 ? `${Number(profile.averageRating || 0).toFixed(1)} ★` : '0.0 ★'}
+                                        </h4>
+                                        <p className="text-[9px] text-slate-500">
+                                            {profile?.totalRatings > 0 ? `Based on ${profile.totalRatings} customer ratings` : 'No customer ratings yet'}
+                                        </p>
                                     </div>
                                 </div>
 

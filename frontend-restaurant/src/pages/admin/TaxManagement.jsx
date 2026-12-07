@@ -203,20 +203,20 @@ const TaxManagement = () => {
                                         </button>
                                     </td>
                                     <td className="px-6 py-5 text-right">
-                                        <div className="flex items-center justify-end gap-3 transition-opacity">
+                                        <div className="flex items-center justify-end gap-2">
                                             <button 
                                                 onClick={() => handleEditClick(tax)}
-                                                className="text-gray-400 hover:text-blue-600 transition-colors p-1"
+                                                className="text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 transition-colors p-2 rounded-lg cursor-pointer"
                                                 title="Edit"
                                             >
-                                                <Edit2 size={16} />
+                                                <Edit2 size={15} />
                                             </button>
                                             <button 
                                                 onClick={() => handleDelete(tax._id)}
-                                                className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                                                className="text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-950/50 dark:hover:bg-red-900/60 transition-colors p-2 rounded-lg cursor-pointer"
                                                 title="Delete"
                                             >
-                                                <Trash2 size={16} />
+                                                <Trash2 size={15} />
                                             </button>
                                         </div>
                                     </td>

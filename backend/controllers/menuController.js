@@ -156,7 +156,7 @@ export const createMenuItem = async (req, res) => {
             payload.branchId = req.user.branchId;
         }
         if (!payload.image || !String(payload.image).trim()) {
-            payload.image = resolveDefaultFoodImage(payload.category, payload.name);
+            payload.image = '';
         }
         const item = await MenuItem.create(payload);
         clearMenuCache();

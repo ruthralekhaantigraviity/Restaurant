@@ -98,6 +98,14 @@ html {
   background-color: #D1D5DB;
 }
 
+/* Red asterisk indicator for required form fields */
+div:has(> input[required], > select[required], > textarea[required], > div > input[required], > div > select[required]) > label:not(:has(.text-red-500, .text-rose-500))::after,
+label:has(> input[required], > select[required], > textarea[required]):not(:has(.text-red-500, .text-rose-500))::after {
+  content: " *";
+  color: #ef4444;
+  font-weight: 800;
+}
+
 /* 3D Perspective & Hardware Acceleration Utilities */
 .perspective-1000 {
   perspective: 1000px;

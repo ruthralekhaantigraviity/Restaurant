@@ -10,7 +10,9 @@ import {
     updateRestaurantModules,
     getTrialRequests, approveTrialRequest, rejectTrialRequest,
     manualFreezeRestaurant, manualUnfreezeRestaurant,
-    createRestaurantBySuperAdmin
+    createRestaurantBySuperAdmin,
+    getSuperAdminDeliveryPartners, addSuperAdminDeliveryPartner, getSuperAdminWithdrawals,
+    reviewSuperAdminWithdrawal, reviewPartnerBankDetails
 } from '../controllers/superAdminController.js';
 import { deleteVerification, getAllVerifications } from '../controllers/verificationController.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
@@ -74,5 +76,15 @@ router.route('/restaurants/:id/freeze')
     .post(manualFreezeRestaurant);
 router.route('/restaurants/:id/unfreeze')
     .post(manualUnfreezeRestaurant);
+
+router.route('/delivery-partners')
+    .get(getSuperAdminDeliveryPartners)
+    .post(addSuperAdminDeliveryPartner);
+router.route('/delivery-partners/:id/bank-review')
+    .put(reviewPartnerBankDetails);
+router.route('/withdrawals')
+    .get(getSuperAdminWithdrawals);
+router.route('/withdrawals/:id/review')
+    .put(reviewSuperAdminWithdrawal);
 
 export default router;

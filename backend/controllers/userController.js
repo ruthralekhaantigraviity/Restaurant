@@ -117,6 +117,7 @@ export const getUserProfile = async (req, res) => {
             address: user.address || '',
             location: user.location || '',
             coordinates: user.coordinates || null,
+            savedAddresses: Array.isArray(user.savedAddresses) ? user.savedAddresses : [],
             profileImage: user.profileImage || '',
             role: user.role,
             restaurantId: user.restaurantId,
@@ -169,6 +170,7 @@ export const updateUserProfile = async (req, res) => {
         if (req.body.address !== undefined) user.address = String(req.body.address).trim();
         if (req.body.location !== undefined) user.location = String(req.body.location).trim();
         if (req.body.coordinates !== undefined) user.coordinates = req.body.coordinates;
+        if (Array.isArray(req.body.savedAddresses)) user.savedAddresses = req.body.savedAddresses;
         if (req.body.profileImage !== undefined) user.profileImage = String(req.body.profileImage || '');
         if (req.body.password) {
             if (String(req.body.password).length < 8) {
@@ -187,6 +189,7 @@ export const updateUserProfile = async (req, res) => {
             address: updatedUser.address || '',
             location: updatedUser.location || '',
             coordinates: updatedUser.coordinates,
+            savedAddresses: Array.isArray(updatedUser.savedAddresses) ? updatedUser.savedAddresses : [],
             profileImage: updatedUser.profileImage || '',
             role: updatedUser.role,
             restaurantId: updatedUser.restaurantId,

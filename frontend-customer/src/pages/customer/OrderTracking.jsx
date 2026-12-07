@@ -4,7 +4,7 @@ import axios from 'axios';
 import { 
     CheckCircle, ChefHat, Bike, PackageOpen, ChevronLeft, Phone, 
     Store, User, ShieldCheck, KeyRound, MessageSquare, Clock, BellRing, 
-    Utensils, PhoneCall, Droplets, ShoppingBag, RefreshCw, AlertCircle 
+    Utensils, PhoneCall, Droplets, ShoppingBag, RefreshCw, AlertCircle, Star 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
@@ -22,6 +22,39 @@ const OrderTracking = () => {
             return found || null;
         } catch { return null; }
     });
+    const [restRatingVal, setRestRatingVal] = useState(5);
+    const [restReviewText, setRestReviewText] = useState('');
+    const [delivRatingVal, setDelivRatingVal] = useState(5);
+    const [delivReviewText, setDelivReviewText] = useState('');
+    const [foodRatingsMap, setFoodRatingsMap] = useState({});
+    const [submittingRatings, setSubmittingRatings] = useState(false);
+
+    const handleSubmitOrderRatings = async (e) => {
+        e.preventDefault();
+        if (!order || order.customerRatedOrder || submittingRatings) return;
+        setSubmittingRatings(true);
+        try {
+            const foodRatings = (order.orderItems || []).map((item, idx) => ({
+                menuItemId: item.product || undefined,
+                name: item.name,
+                rating: Number(foodRatingsMap[idx] || 5),
+                review: ''
+            }));
+            const client = api || axios;
+            const base = getApiUrl ? getApiUrl() : '/api';
+            const res = await client.post(api ? `/orders/${order._id}/ratings` : `${base}/orders/${order._id}/ratings`, {
+                foodRatings,
+                restaurantRating: { rating: restRatingVal, review: restReviewText },
+                deliveryRating: isDelivery ? { overall: delivRatingVal, speed: delivRatingVal, behaviour: delivRatingVal, foodHandling: delivRatingVal, review: delivReviewText } : undefined
+            });
+            if (res.data?.order) setOrder(res.data.order);
+            toast.success('Thank you! Your ratings have been submitted.');
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to submit ratings.');
+        } finally {
+            setSubmittingRatings(false);
+        }
+    };
     const [loading, setLoading] = useState(() => {
         try {
             const cachedOrders = JSON.parse(sessionStorage.getItem('restosys_cust_orders_cache') || '[]');
@@ -391,6 +424,97 @@ const OrderTracking = () => {
                         </div>
                     );
                 })()}
+
+                {/* Post-Delivery Ratings (Food, Restaurant, and Delivery Partner) */}
+                {isDelivered && !order.customerRatedOrder && (
+                    <form onSubmit={handleSubmitOrderRatings} className="bg-white dark:bg-slate-900 rounded-3xl p-6 mb-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5 text-left">
+                        <div>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#FF5A1F]">Post-Delivery Feedback</span>
+                            <h3 className="text-lg font-black text-slate-900 dark:text-white">Rate Your Order Experience</h3>
+                        </div>
+
+                        {/* Food Ratings */}
+                        <div className="space-y-2.5">
+                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Food Quality</p>
+                            {(order.orderItems || []).map((item, idx) => (
+                                <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{item.name}</span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                                key={star}
+                                                type="button"
+                                                onClick={() => setFoodRatingsMap(prev => ({ ...prev, [idx]: star }))}
+                                                className="cursor-pointer p-0.5"
+                                            >
+                                                <Star size={16} className={(foodRatingsMap[idx] || 5) >= star ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Restaurant Rating */}
+                        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Restaurant Experience</span>
+                                <div className="flex items-center gap-1">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                        <button key={star} type="button" onClick={() => setRestRatingVal(star)} className="cursor-pointer p-0.5">
+                                            <Star size={18} className={restRatingVal >= star ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <input
+                                type="text"
+                                value={restReviewText}
+                                onChange={(e) => setRestReviewText(e.target.value)}
+                                placeholder="Share feedback about the restaurant..."
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                            />
+                        </div>
+
+                        {/* Delivery Partner Rating */}
+                        {isDelivery && order.deliveryPartner && (
+                            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Delivery Partner Service</span>
+                                    <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <button key={star} type="button" onClick={() => setDelivRatingVal(star)} className="cursor-pointer p-0.5">
+                                                <Star size={18} className={delivRatingVal >= star ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <input
+                                    type="text"
+                                    value={delivReviewText}
+                                    onChange={(e) => setDelivReviewText(e.target.value)}
+                                    placeholder="How was your delivery experience?"
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            disabled={submittingRatings}
+                            className="w-full py-3 rounded-2xl bg-[#FF5A1F] hover:bg-[#e04810] text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer disabled:opacity-60"
+                        >
+                            {submittingRatings ? 'Submitting Ratings...' : 'Submit Ratings'}
+                        </button>
+                    </form>
+                )}
+
+                {isDelivered && order.customerRatedOrder && (
+                    <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-4 mb-8 flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
+                        <CheckCircle size={18} className="shrink-0" />
+                        <span>Thank you! You have rated this order ({order.restaurantRating?.rating || 5}★).</span>
+                    </div>
+                )}
 
                 {/* Delivery Verification OTP Banner */}
                 {isDelivery && order.deliveryOtp && !isDelivered && (

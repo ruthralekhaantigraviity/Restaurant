@@ -8,6 +8,7 @@ import Branch from '../models/Branch.js';
 import Notification from '../models/Notification.js';
 import RestaurantVerification from '../models/RestaurantVerification.js';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
+import { geocodeAddress } from '../utils/deliveryDiscoveryHelper.js';
 import {
     sendWelcomeEmail,
     sendLoginNotificationEmail,
@@ -209,6 +210,12 @@ export const registerUser = async (req, res) => {
             }
 
             const rawDietary = req.body.dietaryType || req.body.cuisineType || 'Veg & Non-Veg';
+            const bodyLat = req.body.latitude != null ? Number(req.body.latitude) : null;
+            const bodyLon = req.body.longitude != null ? Number(req.body.longitude) : null;
+            const geocoded = (bodyLat != null && bodyLon != null && !Number.isNaN(bodyLat) && !Number.isNaN(bodyLon))
+                ? { latitude: bodyLat, longitude: bodyLon }
+                : await geocodeAddress(rawAddress || resolvedCity);
+
             createdRestaurant = await Restaurant.create({
                 name: restaurantName,
                 ownerId: user._id,
@@ -217,6 +224,7 @@ export const registerUser = async (req, res) => {
                 city: resolvedCity,
                 dietaryType: rawDietary,
                 cuisineType: req.body.cuisineType || rawDietary,
+                ...(geocoded ? { deliverySettings: { location: geocoded } } : {}),
                 subscription: subData,
                 approvalStatus: 'Pending',
                 verificationStatus: hasVerificationFiles ? 'Under Review' : 'Pending',

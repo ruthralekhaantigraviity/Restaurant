@@ -88,6 +88,7 @@ const ChaiTheoryShowcase = lazy(() => import('./pages/customer/ChaiTheoryShowcas
 const StaffAuthPage = lazy(() => import('./pages/StaffAuthPage'));
 import SuperAdminLayout from './layouts/SuperAdminLayout';
 const SuperAdminDashboard = lazy(() => import('./pages/superadmin/SuperAdminDashboard'));
+const DeliveryPayoutsManagement = lazy(() => import('./pages/superadmin/DeliveryPayoutsManagement'));
 const PlatformRestaurants = lazy(() => import('./pages/superadmin/PlatformRestaurants'));
 const PlanManagement = lazy(() => import('./pages/superadmin/PlanManagement'));
 const SupportTickets = lazy(() => import('./pages/superadmin/SupportTickets'));
@@ -235,6 +236,7 @@ function App() {
           <Route path="free-trials" element={<FreeTrialManagement />} />
           <Route path="plans" element={<PlanManagement />} />
           <Route path="commissions" element={<CommissionManagement />} />
+          <Route path="delivery-payouts" element={<DeliveryPayoutsManagement />} />
           <Route path="revenue" element={<RevenueAnalytics />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="features" element={<FeatureManagement />} />

@@ -378,6 +378,8 @@ const ChefDashboard = () => {
 
     // Filter Logic
     const filterOrder = (order) => {
+        // Never show unapproved online orders awaiting Cashier approval
+        if (order.cashierApproved === false && order.status === 'Pending') return false;
         // Tab Filter
         if (activeTab === 'All' && isDoneStatus(order.status)) return false;
         if ((activeTab === 'Pending' || activeTab === 'Incoming') && !isIncomingStatus(order.status)) return false;
@@ -742,59 +744,72 @@ const ChefDashboard = () => {
                                                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800/60'
                                                 : 'bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60'
                                         }`}>
-                                        <div className="space-y-1 min-w-0 pr-1.5 flex-1">
-                                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                                <span className="font-mono font-black text-base sm:text-lg text-slate-900 dark:text-white">#{order._id.substring(order._id.length - 5).toUpperCase()}</span>
-                                                {order.kotNumbers && order.kotNumbers.length > 0 && (
-                                                    <span className="font-mono font-extrabold text-[11px] bg-slate-900 dark:bg-white text-white dark:text-slate-950 px-2 py-0.5 rounded-lg shadow-xs">
-                                                        {order.kotNumbers.join(', ')}
-                                                    </span>
-                                                )}
-                                                <button
-                                                    onClick={() => togglePriority(order._id)}
-                                                    className={`p-1 sm:p-1.5 rounded-lg transition-colors cursor-pointer ${isStarred ? 'text-amber-500 dark:text-amber-300 bg-amber-100 dark:bg-white/20' : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                                        }`}
-                                                    title="Pin as VIP Priority"
-                                                >
-                                                    <Star size={15} fill={isStarred ? "currentColor" : "none"} />
-                                                </button>
-                                                <button
-                                                    onClick={() => handlePrintOrderKOT(order)}
-                                                    className="p-1 sm:p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                                                    title="Print 80mm KOT Ticket"
-                                                >
-                                                    <Printer size={15} />
-                                                </button>
+                                        <div className="space-y-2.5 w-full min-w-0">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
+                                                    <span className="font-mono font-black text-base sm:text-lg text-slate-900 dark:text-white">#{order._id.substring(order._id.length - 5).toUpperCase()}</span>
+                                                    {order.kotNumbers && order.kotNumbers.length > 0 && (
+                                                        <span className="font-mono font-extrabold text-[11px] bg-slate-900 dark:bg-white text-white dark:text-slate-950 px-2 py-0.5 rounded-lg shadow-xs">
+                                                            {order.kotNumbers.join(', ')}
+                                                        </span>
+                                                    )}
+                                                    <button
+                                                        onClick={() => togglePriority(order._id)}
+                                                        className={`p-1 sm:p-1.5 rounded-lg transition-colors cursor-pointer ${isStarred ? 'text-amber-500 dark:text-amber-300 bg-amber-100 dark:bg-white/20' : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                                            }`}
+                                                        title="Pin as VIP Priority"
+                                                    >
+                                                        <Star size={15} fill={isStarred ? "currentColor" : "none"} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handlePrintOrderKOT(order)}
+                                                        className="p-1 sm:p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                                        title="Print 80mm KOT Ticket"
+                                                    >
+                                                        <Printer size={15} />
+                                                    </button>
+                                                </div>
+
+                                                {/* Cooking Timer Stopwatch (isolated 1s tick) */}
+                                                <div className="shrink-0">
+                                                    <CookingStopwatch
+                                                        createdAt={order.createdAt}
+                                                        isOverdue={isOverdue}
+                                                        getTimerColorClass={getTimerColorClass}
+                                                    />
+                                                </div>
                                             </div>
 
-                                            <div className="flex flex-wrap gap-1 sm:gap-1.5">
-                                                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 py-0.5 rounded-full">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="inline-flex items-center whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 rounded-full">
                                                     {order.orderType === 'Dine In' ? `📍 Table ${order.tableNumber || 'Any'}` : `🛵 ${order.orderType}`}
                                                 </span>
-                                                {order.serviceType && (
-                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2 sm:px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-700/50">
+                                                {order.orderType === 'Dine In' && order.serviceType && (
+                                                    <span className="inline-flex items-center whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-700/50">
                                                         {order.serviceType === 'Self Dine-In (KFC Style)' ? 'Self Dine-In' : 'Table Service'}
                                                     </span>
                                                 )}
                                                 {order.customerName && (
-                                                    <span className="text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-white/10 border border-slate-200/70 dark:border-white/10 px-2 py-0.5 rounded-full">
+                                                    <span className="inline-flex items-center whitespace-nowrap text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-white/10 border border-slate-200/70 dark:border-white/10 px-2.5 py-0.5 rounded-full">
                                                         👤 {order.customerName}
                                                     </span>
                                                 )}
                                                 {isOverdue && (
-                                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
+                                                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white px-2.5 py-0.5 rounded-full shadow-2xs">
                                                         <Flame size={11} /> OVERDUE
+                                                    </span>
+                                                )}
+                                                {order.orderType === 'Delivery' && order.status === 'Preparing' && (
+                                                    <span className="inline-flex items-center whitespace-nowrap text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 px-2.5 py-0.5 rounded-full">
+                                                        {order.deliveryPartner
+                                                            ? '🛵 Rider Assigned'
+                                                            : order.deliveryBroadcastScope === 'Platform'
+                                                                ? '📡 Platform Riders Notified'
+                                                                : '📡 Searching Riders'}
                                                     </span>
                                                 )}
                                             </div>
                                         </div>
-
-                                        {/* Cooking Timer Stopwatch (isolated 1s tick) */}
-                                        <CookingStopwatch
-                                            createdAt={order.createdAt}
-                                            isOverdue={isOverdue}
-                                            getTimerColorClass={getTimerColorClass}
-                                        />
                                     </div>
 
                                     {/* Prep Checklist Progress Bar */}

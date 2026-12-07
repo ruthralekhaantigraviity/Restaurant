@@ -206,6 +206,7 @@ const ManagerOrderMonitoring = () => {
                                         <p className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wide block leading-tight break-words">
                                             {order.orderType || 'Dine In'} 
                                             {(order.tableNumber || order.table) && ` • Table ${order.tableNumber || order.table?.number || order.table}`}
+                                            {order.orderType === 'Delivery' && order.deliveryDistance != null && ` • ${order.deliveryDistance} km radius`}
                                         </p>
                                     </div>
                                 </div>

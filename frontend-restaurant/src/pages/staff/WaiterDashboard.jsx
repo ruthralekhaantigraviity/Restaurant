@@ -65,7 +65,7 @@ const WaiterDashboard = () => {
     const [printModalKOT, setPrintModalKOT] = useState(null);
     const [attendance, setAttendance] = useState(null);
     const [todayTips, setTodayTips] = useState(0);
-    const [waiterRating, setWaiterRating] = useState('5.0');
+    const [waiterRating, setWaiterRating] = useState('0.0 / 5.0');
     const [isClockedIn, setIsClockedIn] = useState(() => {
         try {
             if (localStorage.getItem('waiter_shift_clocked_in') === 'true') {
@@ -221,7 +221,7 @@ const WaiterDashboard = () => {
                 const avgR = (ratedOrders.reduce((sum, o) => sum + Number(o.rating), 0) / ratedOrders.length).toFixed(1);
                 setWaiterRating(`${avgR} / 5.0`);
             } else {
-                setWaiterRating('5.0 / 5.0');
+                setWaiterRating('0.0 / 5.0');
             }
 
             // Helper function for identifying self-pickup / takeout orders
@@ -1317,6 +1317,14 @@ const WaiterDashboard = () => {
                                                                             className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs shadow-xs active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                                                                         >
                                                                             <CheckCircle2 size={13} /> Ready for Dispatch
+                                                                        </button>
+                                                                    )}
+                                                                    {(order.status === 'Ready' || order.status === 'Ready for Pickup') && (
+                                                                        <button
+                                                                            onClick={() => handleUpdateStatus(order._id, 'Ready for Dispatch')}
+                                                                            className="bg-blue-600 hover:bg-blue-700 text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs shadow-xs active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                                                                        >
+                                                                            <CheckCircle2 size={13} /> Transfer to Cashier Dispatch
                                                                         </button>
                                                                     )}
                                                                     {(order.status === 'Ready for Dispatch' || order.status === 'Ready') && (

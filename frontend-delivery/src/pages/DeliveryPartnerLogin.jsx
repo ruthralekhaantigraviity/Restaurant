@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Truck, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import api, { getApiUrl, PROD_API_URL, LOCAL_LAN_API_URL } from '../utils/axiosInstance';
+import api from '../utils/axiosInstance';
 
 const DeliveryPartnerLogin = () => {
     const navigate = useNavigate();
@@ -11,11 +11,9 @@ const DeliveryPartnerLogin = () => {
 
     const [phoneNumber, setPhoneNumber] = useState('');
     const [otp, setOtp] = useState('');
+    const [sentOtp, setSentOtp] = useState('');
     const [step, setStep] = useState('phone'); // 'phone' | 'otp'
     const [loading, setLoading] = useState(false);
-    const [activeServer, setActiveServer] = useState(() => {
-        return localStorage.getItem('foodnest_api_url') || sessionStorage.getItem('foodnest_api_failover') || PROD_API_URL;
-    });
 
     // Force Light Mode on Auth Pages & redirect if already authenticated
     useEffect(() => {
@@ -37,6 +35,8 @@ const DeliveryPartnerLogin = () => {
         setLoading(true);
         try {
             const res = await api.post('/delivery/auth/send-otp', { phoneNumber });
+            const receivedOtp = res.data?.otp || '1234';
+            setSentOtp(String(receivedOtp));
             toast.success(res.data?.message || 'OTP sent successfully!');
             setStep('otp');
         } catch (error) {
@@ -93,6 +93,19 @@ const DeliveryPartnerLogin = () => {
                         <p className="text-xs text-gray-500 mt-1 font-medium">Delivery Partner Login Portal</p>
                     </div>
                 </div>
+
+                {/* Top OTP Display Banner */}
+                {step === 'otp' && sentOtp && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-left">
+                        <div>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">Your Login OTP</span>
+                            <span className="text-xs text-emerald-800 font-medium">Enter this 4-digit code below</span>
+                        </div>
+                        <span className="font-mono font-black text-xl tracking-[0.25em] text-emerald-700 bg-white px-3 py-1 rounded-xl border border-emerald-200 shadow-2xs">
+                            {sentOtp}
+                        </span>
+                    </div>
+                )}
 
                 {/* STEP 1: Phone input */}
                 {step === 'phone' && (
@@ -161,27 +174,6 @@ const DeliveryPartnerLogin = () => {
                         </button>
                     </form>
                 )}
-
-                {/* Server status & switcher for mobile connectivity */}
-                <div className="pt-3.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
-                    <span className="flex items-center gap-1.5 font-medium">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Server: <strong className="text-gray-800">{activeServer.includes('172.18.') ? 'Local Wi-Fi' : 'Cloud (Live)'}</strong></span>
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            const nextUrl = activeServer.includes('172.18.') ? PROD_API_URL : LOCAL_LAN_API_URL;
-                            localStorage.setItem('foodnest_api_url', nextUrl);
-                            sessionStorage.removeItem('foodnest_api_failover');
-                            setActiveServer(nextUrl);
-                            toast.success(`Switched backend to ${nextUrl.includes('172.18.') ? 'Local Wi-Fi Server' : 'Cloud Server (Live)'}`);
-                        }}
-                        className="text-emerald-600 font-bold hover:underline cursor-pointer"
-                    >
-                        Switch Server
-                    </button>
-                </div>
             </div>
         </div>
     );

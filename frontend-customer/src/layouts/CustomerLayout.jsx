@@ -124,7 +124,7 @@ const CustomerLayout = () => {
             />
 
             {!shouldHideNav && !isLandingPage && (
-                <header className="bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 fixed top-0 left-0 right-0 z-40 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 pt-[env(safe-area-inset-top,0px)] max-w-full overflow-x-hidden">
+                <header className="bg-white/95 dark:bg-[#0d1527]/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 fixed top-0 left-0 right-0 z-50 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 pt-[env(safe-area-inset-top,0px)] max-w-full">
                     <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 h-14 sm:h-[76px] flex items-center justify-between gap-2 sm:gap-4 w-full">
                         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
                             {/* Back Button - shown only on detail/sub-pages, never on top-level tabs or auth */}

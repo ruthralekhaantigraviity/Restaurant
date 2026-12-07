@@ -9,8 +9,11 @@ import Ticket from '../models/Ticket.js';
 import Notification from '../models/Notification.js';
 import Branch from '../models/Branch.js';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
+import DeliveryPartner from '../models/DeliveryPartner.js';
+import DeliveryWithdrawal from '../models/DeliveryWithdrawal.js';
 import { invalidateSubscriptionCache } from '../middleware/subscriptionMiddleware.js';
 import { invalidateAuthCache } from '../middleware/authMiddleware.js';
+import { notifyUserWithPush } from '../utils/pushService.js';
 
 // @desc    Get global stats
 // @route   GET /api/super-admin/stats
@@ -1329,5 +1332,249 @@ export const createRestaurantBySuperAdmin = async (req, res) => {
     } catch (error) {
         console.error('SuperAdmin Create Restaurant Error:', error);
         res.status(500).json({ message: error.message || 'Failed to create restaurant.' });
+    }
+};
+
+const SUPER_ADMIN_PARTNER_QUERY = {
+    $or: [
+        { registeredByRole: 'SuperAdmin' },
+        { partnerType: 'Independent' },
+        { restaurantId: null }
+    ]
+};
+
+// @desc    Get Super Admin / Platform-registered delivery partners with wallets & bank reviews
+// @route   GET /api/super-admin/delivery-partners
+// @access  Private/SuperAdmin
+export const getSuperAdminDeliveryPartners = async (req, res) => {
+    try {
+        const partners = await DeliveryPartner.find(SUPER_ADMIN_PARTNER_QUERY)
+            .populate('userId', 'name email phoneNumber isActive')
+            .populate('restaurantId', 'name city')
+            .sort({ createdAt: -1 })
+            .lean();
+        res.json(partners);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Register a Platform / Independent delivery partner by Super Admin
+// @route   POST /api/super-admin/delivery-partners
+// @access  Private/SuperAdmin
+export const addSuperAdminDeliveryPartner = async (req, res) => {
+    try {
+        const {
+            name, email, phoneNumber, vehicleType, vehicleModel,
+            rcNumber, licenseNumber, password
+        } = req.body;
+
+        if (!name || !email || !phoneNumber) {
+            return res.status(400).json({ message: 'Name, email, and mobile number are required.' });
+        }
+
+        const existing = await User.findOne({ email: String(email).trim().toLowerCase() });
+        if (existing) {
+            return res.status(400).json({ message: 'A user with this email already exists.' });
+        }
+
+        const user = await User.create({
+            name: String(name).trim(),
+            email: String(email).trim().toLowerCase(),
+            phoneNumber: String(phoneNumber).trim(),
+            role: 'DeliveryPartner',
+            password: password || 'password123'
+        });
+
+        const partner = await DeliveryPartner.create({
+            userId: user._id,
+            restaurantId: null,
+            partnerType: 'Independent',
+            registeredByRole: 'SuperAdmin',
+            verificationStatus: 'Approved',
+            vehicleDetails: {
+                type: vehicleType || 'Bike',
+                model: vehicleModel || '',
+                rcNumber: rcNumber || '',
+                licenseNumber: licenseNumber || ''
+            }
+        });
+
+        const populated = await DeliveryPartner.findById(partner._id)
+            .populate('userId', 'name email phoneNumber isActive')
+            .lean();
+
+        res.status(201).json(populated);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Get Super Admin / Platform delivery partner withdrawal requests
+// @route   GET /api/super-admin/withdrawals
+// @access  Private/SuperAdmin
+export const getSuperAdminWithdrawals = async (req, res) => {
+    try {
+        const platformPartners = await DeliveryPartner.find(SUPER_ADMIN_PARTNER_QUERY).select('_id').lean();
+        const partnerIds = platformPartners.map(p => p._id);
+
+        const filter = { partnerId: { $in: partnerIds } };
+        if (req.query.status && req.query.status !== 'All') {
+            filter.status = req.query.status;
+        }
+        const withdrawals = await DeliveryWithdrawal.find(filter)
+            .populate({
+                path: 'partnerId',
+                populate: [
+                    { path: 'userId', select: 'name email phoneNumber' },
+                    { path: 'restaurantId', select: 'name' }
+                ]
+            })
+            .sort({ createdAt: -1 })
+            .lean();
+        res.json(withdrawals);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Approve, mark Paid, or Reject a delivery partner withdrawal request
+// @route   PUT /api/super-admin/withdrawals/:id/review
+// @access  Private/SuperAdmin
+export const reviewSuperAdminWithdrawal = async (req, res) => {
+    try {
+        const { status, rejectionReason, transactionReference } = req.body;
+        if (!['Approved', 'Paid', 'Rejected'].includes(status)) {
+            return res.status(400).json({ message: 'Invalid withdrawal review status.' });
+        }
+
+        const withdrawal = await DeliveryWithdrawal.findById(req.params.id);
+        if (!withdrawal) return res.status(404).json({ message: 'Withdrawal request not found.' });
+
+        if (withdrawal.status === 'Rejected' || withdrawal.status === 'Paid') {
+            return res.status(400).json({ message: `Withdrawal is already finalized as ${withdrawal.status}.` });
+        }
+
+        const partner = await DeliveryPartner.findById(withdrawal.partnerId);
+        if (!partner) return res.status(404).json({ message: 'Delivery partner not found.' });
+
+        withdrawal.status = status;
+        withdrawal.reviewedBy = req.user._id;
+        withdrawal.reviewedAt = new Date();
+
+        if (status === 'Rejected') {
+            withdrawal.rejectionReason = String(rejectionReason || 'Rejected by Super Admin').trim();
+            // Refund reserved balance back to partner wallet once
+            const refundAmt = Number(withdrawal.amount || 0);
+            partner.walletBalance = Number(((partner.walletBalance || 0) + refundAmt).toFixed(2));
+            partner.walletTransactions = partner.walletTransactions || [];
+            partner.walletTransactions.unshift({
+                type: 'WithdrawalRefund',
+                amount: refundAmt,
+                balanceAfter: partner.walletBalance,
+                withdrawalId: withdrawal._id,
+                description: `Refund for rejected withdrawal (${withdrawal.rejectionReason})`,
+                createdAt: new Date()
+            });
+            await partner.save();
+        } else if (status === 'Paid') {
+            withdrawal.paidAt = new Date();
+            withdrawal.transactionReference = String(transactionReference || `PAYOUT-${Date.now().toString().slice(-6)}`).trim();
+            partner.withdrawnAmount = Number(((partner.withdrawnAmount || 0) + Number(withdrawal.amount || 0)).toFixed(2));
+            await partner.save();
+        }
+
+        await withdrawal.save();
+
+        await notifyUserWithPush({
+            userId: partner.userId,
+            title: `💸 Withdrawal ${status}`,
+            desc: status === 'Rejected'
+                ? `Your ₹${withdrawal.amount} withdrawal request was rejected: ${withdrawal.rejectionReason}. Amount refunded to wallet.`
+                : status === 'Paid'
+                    ? `Your ₹${withdrawal.amount} withdrawal has been paid (Ref: ${withdrawal.transactionReference}).`
+                    : `Your ₹${withdrawal.amount} withdrawal request has been approved for payout.`,
+            type: 'Alert',
+            targetRole: ['DeliveryPartner'],
+            metadata: { withdrawalId: withdrawal._id, status },
+            wsEvent: 'withdrawal_updated',
+            wsPayload: withdrawal,
+            dedupeKey: `withdrawal_rev_${withdrawal._id}_${status}`
+        });
+
+        res.json(withdrawal);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Approve or Reject delivery partner bank account details change
+// @route   PUT /api/super-admin/delivery-partners/:id/bank-review
+// @access  Private/SuperAdmin
+export const reviewPartnerBankDetails = async (req, res) => {
+    try {
+        const { status, reason } = req.body;
+        if (!['Approved', 'Rejected'].includes(status)) {
+            return res.status(400).json({ message: 'Status must be Approved or Rejected.' });
+        }
+
+        const partner = await DeliveryPartner.findById(req.params.id);
+        if (!partner) return res.status(404).json({ message: 'Delivery partner not found.' });
+
+        if (status === 'Approved') {
+            const pending = partner.pendingBankDetails || {};
+            if (!pending.accountNumber && !pending.upiId) {
+                return res.status(400).json({ message: 'No pending bank details found to approve.' });
+            }
+            partner.bankDetails = {
+                accountHolderName: pending.accountHolderName || '',
+                accountNumber: pending.accountNumber || '',
+                bankName: pending.bankName || '',
+                ifscCode: pending.ifscCode || '',
+                upiId: pending.upiId || '',
+                verified: true
+            };
+            partner.pendingBankDetails = {};
+            partner.bankReviewStatus = 'Approved';
+            partner.bankRejectionReason = '';
+            partner.bankAuditHistory = partner.bankAuditHistory || [];
+            partner.bankAuditHistory.unshift({
+                action: 'Approved',
+                details: partner.bankDetails,
+                reviewedBy: req.user._id,
+                timestamp: new Date()
+            });
+        } else {
+            partner.bankReviewStatus = 'Rejected';
+            partner.bankRejectionReason = String(reason || 'Bank details could not be verified').trim();
+            partner.bankAuditHistory = partner.bankAuditHistory || [];
+            partner.bankAuditHistory.unshift({
+                action: 'Rejected',
+                details: partner.pendingBankDetails,
+                reason: partner.bankRejectionReason,
+                reviewedBy: req.user._id,
+                timestamp: new Date()
+            });
+        }
+
+        await partner.save();
+
+        await notifyUserWithPush({
+            userId: partner.userId,
+            title: `🏦 Bank Details ${status}`,
+            desc: status === 'Approved'
+                ? 'Your updated bank account details have been approved and activated.'
+                : `Your bank account update was rejected: ${partner.bankRejectionReason}`,
+            type: 'Alert',
+            targetRole: ['DeliveryPartner'],
+            metadata: { partnerId: partner._id, status },
+            wsEvent: 'bank_review_updated',
+            wsPayload: { partnerId: partner._id, status },
+            dedupeKey: `bank_rev_${partner._id}_${Date.now()}`
+        });
+
+        res.json(partner);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
 };

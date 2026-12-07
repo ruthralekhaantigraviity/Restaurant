@@ -59,9 +59,16 @@ const orderSchema = new mongoose.Schema({
         type: String,
     },
     shippingAddress: {
-        address: { type: String },
-        city: { type: String },
-        postalCode: { type: String },
+        doorNumber: { type: String, default: '' },
+        streetName: { type: String, default: '' },
+        area: { type: String, default: '' },
+        address: { type: String, default: '' },
+        city: { type: String, default: '' },
+        state: { type: String, default: '' },
+        postalCode: { type: String, default: '' },
+        phone: { type: String, default: '' },
+        latitude: { type: Number, default: null },
+        longitude: { type: Number, default: null }
     },
     paymentMethod: {
         type: String,
@@ -105,8 +112,35 @@ const orderSchema = new mongoose.Schema({
         required: true,
         default: false,
     },
+    paymentStatus: {
+        type: String,
+        enum: ['Pending', 'Collected', 'Completed', 'Failed', 'Refunded'],
+        default: 'Pending',
+    },
     paidAt: {
         type: Date,
+    },
+    cashierApproved: {
+        type: Boolean,
+        default: false,
+    },
+    cashierApprovedAt: {
+        type: Date,
+        default: null,
+    },
+    cashierApprovedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
+    },
+    rejectionReason: {
+        type: String,
+        default: '',
+    },
+    rejectedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
     },
     status: {
         type: String,
@@ -171,9 +205,55 @@ const orderSchema = new mongoose.Schema({
     deliveryETA: {
         type: Date
     },
+    pickupOtp: {
+        type: String,
+        default: null
+    },
+    pickupOtpExpiresAt: {
+        type: Date,
+        default: null
+    },
+    pickupOtpVerified: {
+        type: Boolean,
+        default: false
+    },
+    pickupOtpVerifiedAt: {
+        type: Date,
+        default: null
+    },
+    pickupOtpVerifiedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
     deliveryOtp: {
         type: String,
         default: null
+    },
+    deliveryOtpExpiresAt: {
+        type: Date,
+        default: null
+    },
+    deliveryDiscoveryStartedAt: {
+        type: Date,
+        default: null
+    },
+    deliveryFallbackAt: {
+        type: Date,
+        default: null
+    },
+    deliveryBroadcastScope: {
+        type: String,
+        enum: ['None', 'Restaurant', 'Platform'],
+        default: 'None'
+    },
+    rejectedPartners: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
+    partnerEarningCredited: {
+        type: Boolean,
+        default: false
     },
     deliveryRating: {
         speed: { type: Number, default: 0 },
@@ -181,6 +261,31 @@ const orderSchema = new mongoose.Schema({
         foodHandling: { type: Number, default: 0 },
         overall: { type: Number, default: 0 },
         review: { type: String, default: '' }
+    },
+    foodRatings: [{
+        menuItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' },
+        name: { type: String, default: '' },
+        rating: { type: Number, min: 1, max: 5 },
+        review: { type: String, default: '' }
+    }],
+    restaurantRating: {
+        rating: { type: Number, default: 0 },
+        review: { type: String, default: '' },
+        ratedAt: { type: Date, default: null }
+    },
+    customerRatedOrder: {
+        type: Boolean,
+        default: false
+    },
+    partnerToCustomerRating: {
+        rating: { type: Number, default: 0 },
+        behaviour: { type: Number, default: 0 },
+        review: { type: String, default: '' },
+        ratedAt: { type: Date, default: null }
+    },
+    partnerRatedCustomer: {
+        type: Boolean,
+        default: false
     },
     internalRating: {
         type: Number,

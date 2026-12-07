@@ -12,10 +12,35 @@ const deliveryWithdrawalSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['Pending', 'Approved', 'Rejected'],
+        enum: ['Pending', 'Approved', 'Rejected', 'Paid'],
         default: 'Pending'
     },
     payoutDetails: {
+        type: String,
+        default: ''
+    },
+    bankDetailsSnapshot: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    reviewedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+    reviewedAt: {
+        type: Date,
+        default: null
+    },
+    paidAt: {
+        type: Date,
+        default: null
+    },
+    rejectionReason: {
+        type: String,
+        default: ''
+    },
+    transactionReference: {
         type: String,
         default: ''
     }
