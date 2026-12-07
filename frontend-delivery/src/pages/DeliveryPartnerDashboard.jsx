@@ -441,7 +441,7 @@ const DeliveryPartnerDashboard = () => {
         <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 pb-[calc(76px+env(safe-area-inset-bottom,0px))] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-300 transition-colors">
             {subscriptionState?.isFrozen && <SubscriptionFreezeOverlay />}
             {/* Header */}
-            <header className="bg-white/95 dark:bg-slate-900/90 backdrop-blur-md px-3.5 sm:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] border-b border-slate-200 dark:border-slate-800/80 flex justify-between items-center gap-2 sticky top-0 z-20 shadow-sm dark:shadow-[0_4px_30px_rgba(0,0,0,0.4)] w-full max-w-full overflow-x-hidden">
+            <header className="bg-white/95 dark:bg-slate-900/90 backdrop-blur-md px-4 sm:px-6 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top,0px))] border-b border-slate-200 dark:border-slate-800/80 flex justify-between items-center gap-3 sticky top-0 z-20 shadow-sm dark:shadow-[0_4px_30px_rgba(0,0,0,0.4)] w-full max-w-full overflow-x-hidden">
                 <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
                     <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-lg shadow-emerald-500/10 shrink-0">
                         <Truck size={18} className="sm:w-5 sm:h-5" />
@@ -498,25 +498,25 @@ const DeliveryPartnerDashboard = () => {
             </header>
 
             {/* TAB CONTAINER */}
-            <main className="flex-1 px-3.5 sm:px-6 py-4 sm:py-8 w-full max-w-6xl mx-auto space-y-5 sm:space-y-6">
+            <main className="flex-1 px-4 sm:px-6 pt-5 pb-24 sm:py-8 w-full max-w-6xl mx-auto space-y-5 sm:space-y-6">
 
                 {/* Sleek Delivery Shift & Fleet Control Strip */}
-                <div className="bg-slate-900 text-white px-3.5 sm:px-4 py-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shadow-md border border-slate-800 shrink-0 w-full">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
+                <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm border border-slate-200 dark:border-slate-800 shrink-0 w-full">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                            <span className="text-[11px] sm:text-xs font-black tracking-wide uppercase text-slate-200 shrink-0">Delivery Fleet Active</span>
-                            <span className="text-slate-600 hidden sm:inline">|</span>
-                            <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate hidden sm:inline">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse shrink-0"></span>
+                            <span className="text-[11px] sm:text-xs font-black tracking-wide uppercase text-slate-800 dark:text-slate-200 shrink-0">Delivery Fleet Active</span>
+                            <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">|</span>
+                            <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate hidden sm:inline">
                                 Partner: {user?.name || 'Delivery Partner'} ({profile?.partnerCode || profile?._id?.slice(-6)?.toUpperCase() || user?._id?.slice(-6)?.toUpperCase()}) • {profile?.restaurantId?.name || user?.restaurantName || 'Main Outlet'}
                             </span>
                         </div>
                         <StaffShiftClockWidget compact={true} userRole="Delivery Runner Partner" userName={user?.name || "Delivery Agent"} />
                     </div>
                     <div className="flex items-center justify-between sm:justify-end gap-2.5">
-                        <div className="flex items-center gap-2 bg-slate-800/90 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs border border-slate-700/60 font-semibold shadow-xs">
-                            <span className="text-slate-400">Assigned Orders:</span>
-                            <span className="font-mono font-black text-emerald-400">{assignedOrders.length} Runs</span>
+                        <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs border border-slate-200 dark:border-slate-700/60 font-semibold shadow-2xs">
+                            <span className="text-slate-500 dark:text-slate-400">Assigned Orders:</span>
+                            <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">{assignedOrders.length} Runs</span>
                         </div>
                     </div>
                 </div>

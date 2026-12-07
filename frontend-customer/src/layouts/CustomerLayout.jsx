@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, User, UtensilsCrossed, Heart, CalendarDays,
     ShoppingBag, MapPin, ChevronDown, Clock, ChevronRight,
-    Navigation, Menu, Bell, Store
+    Navigation, Menu, Store
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCart } from '../context/CartContext';
@@ -207,9 +207,9 @@ const CustomerLayout = () => {
                                     </button>
 
                                     {showTrackDropdown && activeOrders.length > 1 && (
-                                        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-auto sm:mt-2 w-auto sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
-                                            <div className="px-4 py-2.5 bg-orange-50/70 border-b border-orange-100 flex items-center justify-between">
-                                                <span className="text-xs font-black text-slate-900">Active Orders ({activeOrders.length})</span>
+                                        <div className="absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-0 top-full mt-2.5 w-[min(19rem,calc(100vw-1.5rem))] sm:w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-[100] overflow-hidden">
+                                            <div className="px-4 py-2.5 bg-orange-50/80 dark:bg-orange-950/40 border-b border-orange-100 dark:border-orange-900/40 flex items-center justify-between">
+                                                <span className="text-xs font-black text-slate-900 dark:text-white">Active Orders ({activeOrders.length})</span>
                                                 <Link
                                                     to="/profile?tab=orders"
                                                     onClick={() => setShowTrackDropdown(false)}
@@ -218,7 +218,7 @@ const CustomerLayout = () => {
                                                     View All
                                                 </Link>
                                             </div>
-                                            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                                            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                                                 {activeOrders.slice(0, 6).map(o => {
                                                     const tUrl = `/track/${o._id}?restaurantId=${o.restaurantId?._id || o.restaurantId}&branchId=${o.branchId?._id || o.branchId || ''}`;
                                                     return (
@@ -226,13 +226,13 @@ const CustomerLayout = () => {
                                                             key={o._id}
                                                             to={tUrl}
                                                             onClick={() => setShowTrackDropdown(false)}
-                                                            className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-orange-50/40 transition-colors"
+                                                            className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-orange-50/40 dark:hover:bg-slate-800/70 transition-colors"
                                                         >
                                                             <div className="min-w-0">
-                                                                <p className="text-xs font-black text-slate-900 truncate">
+                                                                <p className="text-xs font-black text-slate-900 dark:text-white truncate">
                                                                     #{String(o._id).slice(-6).toUpperCase()} · {o.restaurantId?.name || 'Outlet'}
                                                                 </p>
-                                                                <p className="text-[11px] font-semibold text-amber-700 flex items-center gap-1 mt-0.5">
+                                                                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1 mt-0.5">
                                                                     <Clock size={10} /> {o.status || 'Preparing'}
                                                                 </p>
                                                             </div>
@@ -275,25 +275,6 @@ const CustomerLayout = () => {
                                         <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#FF5A1F] text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
                                             {cartCount}
                                         </span>
-                                    )}
-                                </button>
-                                {/* Notification Bell Icon */}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (location.pathname === '/profile') {
-                                            window.dispatchEvent(new CustomEvent('customer-tab-change', { detail: { tab: 'orders' } }));
-                                        } else {
-                                            navigate('/profile?tab=orders');
-                                        }
-                                    }}
-                                    className="relative w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#FF5A1F] transition-colors cursor-pointer shrink-0"
-                                    title="Notifications & Order Updates"
-                                    aria-label="Notifications"
-                                >
-                                    <Bell size={17} />
-                                    {activeOrders.length > 0 && (
-                                        <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#0d1527]" />
                                     )}
                                 </button>
                                 <ThemeToggle iconSize={17} className="w-8 h-8 shrink-0" />

@@ -1,5 +1,35 @@
-import { useEffect, Suspense, lazy } from 'react';
+import { useEffect, Suspense, lazy as reactLazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+
+const lazy = (importer) =>
+  reactLazy(() =>
+    importer().catch((err) => {
+      const msg = String(err?.message || err || '');
+      const isChunkError =
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed') ||
+        msg.includes('Loading chunk');
+      if (isChunkError && typeof window !== 'undefined') {
+        const key = 'foodnest_chunk_reload';
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw err;
+    })
+  );
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', () => {
+    const key = 'foodnest_chunk_reload';
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      window.location.reload();
+    }
+  });
+}
 const FreeTrialManagement = lazy(() => import('./pages/superadmin/FreeTrialManagement'));
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './layouts/DashboardLayout';

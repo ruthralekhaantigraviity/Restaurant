@@ -212,7 +212,7 @@ const StaffShiftClockWidget = ({ userRole = 'Staff', userName = 'Staff Member', 
 
     if (compact) {
         return (
-            <div className="flex items-center gap-2 bg-slate-900/90 text-white px-3 py-1.5 rounded-xl border border-slate-800 shadow-md">
+            <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-900/90 text-slate-900 dark:text-white px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
                 <span className="flex h-2.5 w-2.5 relative">
                     <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                         shiftState.status === 'ClockedIn' ? 'bg-emerald-400' : shiftState.status === 'OnBreak' ? 'bg-amber-400' : 'bg-rose-500'
@@ -224,22 +224,22 @@ const StaffShiftClockWidget = ({ userRole = 'Staff', userName = 'Staff Member', 
 
                 <div className="text-xs font-bold flex items-center gap-1.5">
                     {shiftState.status === 'ClockedIn' ? (
-                        <div className="flex items-center gap-1.5 text-emerald-400 font-mono">
+                        <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-mono">
                             <span>In: {formatTime12h(shiftState.clockInTime)}</span>
-                            <span className="text-[10px] bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-800">
+                            <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                                 {formatDuration(elapsedSeconds)}
                             </span>
                         </div>
                     ) : shiftState.status === 'OnBreak' ? (
-                        <div className="flex items-center gap-1.5 text-amber-400">
+                        <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
                             <span>Break ☕</span>
-                            <span className="text-[10px] text-amber-300 font-mono">In: {formatTime12h(shiftState.clockInTime || shiftState.lastClockInTime)}</span>
+                            <span className="text-[10px] text-amber-600 dark:text-amber-300 font-mono">In: {formatTime12h(shiftState.clockInTime || shiftState.lastClockInTime)}</span>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-1.5 text-slate-400">
+                        <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                             <span>{shiftState.lastClockOutTime ? `Out: ${formatTime12h(shiftState.lastClockOutTime)}` : 'Clocked Out'}</span>
                             {shiftState.totalShiftSecondsToday > 0 && (
-                                <span className="text-[10px] text-slate-300 font-mono">(${formatDuration(shiftState.totalShiftSecondsToday)})</span>
+                                <span className="text-[10px] text-slate-500 dark:text-slate-300 font-mono">(${formatDuration(shiftState.totalShiftSecondsToday)})</span>
                             )}
                         </div>
                     )}
@@ -259,7 +259,7 @@ const StaffShiftClockWidget = ({ userRole = 'Staff', userName = 'Staff Member', 
                             className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                                 shiftState.status === 'OnBreak' 
                                     ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 font-black' 
-                                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                                    : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                             }`}
                             title={shiftState.status === 'OnBreak' ? 'Resume Shift' : 'Take a Break'}
                         >

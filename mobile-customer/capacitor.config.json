@@ -1,7 +1,7 @@
 {
   "appId": "com.foodnest.customer.mobile",
   "appName": "FoodNest",
-  "webDir": "dist",
+  "webDir": "../frontend-customer/dist",
   "server": {
     "androidScheme": "https",
     "cleartext": true
