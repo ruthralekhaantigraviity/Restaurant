@@ -1,9 +1,0 @@
-{
-  "appId": "com.foodnest.delivery.app",
-  "appName": "FoodNest Dispatch",
-  "webDir": "dist",
-  "server": {
-    "androidScheme": "https",
-    "cleartext": true
-  }
-}
