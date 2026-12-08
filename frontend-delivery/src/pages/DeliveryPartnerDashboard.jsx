@@ -844,7 +844,7 @@ const DeliveryPartnerDashboard = () => {
                                     </div>
                                     <div className="min-w-0">
                                         <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Withdrawn</span>
-                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.withdrawnAmount || 0}</h3>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{Math.max(Number(earnings?.stats?.withdrawnAmount || 0), Array.isArray(earnings?.withdrawals) ? earnings.withdrawals.filter(w => ['Approved', 'Paid', 'Completed'].includes(w.status)).reduce((sum, w) => sum + Number(w.amount || 0), 0) : 0)}</h3>
                                     </div>
                                 </div>
                             </div>
