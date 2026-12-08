@@ -35,6 +35,7 @@ const Checkout = () => {
     const [isPlacingOrder, setIsPlacingOrder] = useState(false);
     const [orderPlaced, setOrderPlaced] = useState(false);
     const [confirmedOrderAmount, setConfirmedOrderAmount] = useState(0);
+    const [confirmedOrderItems, setConfirmedOrderItems] = useState([]);
     const [calculatedDeliveryFee, setCalculatedDeliveryFee] = useState(0);
     const [deliveryValidation, setDeliveryValidation] = useState({ isValid: true, error: '' });
 
@@ -514,7 +515,8 @@ const Checkout = () => {
                     }).catch(() => {});
                 }
                 toast.success('Paid via FoodNest Wallet & order confirmed!');
-                setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
+                setConfirmedOrderItems(cartItems.map(i => ({ name: i.name, qty: i.quantity || i.qty || 1, price: Number(i.price || 0) })));
+                setConfirmedOrderAmount(Number((createdOrder?.totalAmount ?? createdOrder?.totalPrice ?? grandTotal) || 0));
                 setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
                 if (typeof clearCart === 'function') clearCart();
             } catch (error) {
@@ -532,7 +534,8 @@ const Checkout = () => {
             try {
                 const { data: createdOrder } = await api.post('/orders', orderPayload);
                 toast.success('Order placed with Cash on Delivery!');
-                setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
+                setConfirmedOrderItems(cartItems.map(i => ({ name: i.name, qty: i.quantity || i.qty || 1, price: Number(i.price || 0) })));
+                setConfirmedOrderAmount(Number((createdOrder?.totalAmount ?? createdOrder?.totalPrice ?? grandTotal) || 0));
                 setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
                 if (typeof clearCart === 'function') clearCart();
             } catch (error) {
@@ -553,7 +556,8 @@ const Checkout = () => {
                 isPaid: false
             });
             toast.success('Order placed successfully!');
-            setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
+            setConfirmedOrderItems(cartItems.map(i => ({ name: i.name, qty: i.quantity || i.qty || 1, price: Number(i.price || 0) })));
+            setConfirmedOrderAmount(Number((createdOrder?.totalAmount ?? createdOrder?.totalPrice ?? grandTotal) || 0));
             setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
             if (typeof clearCart === 'function') clearCart();
         } catch (error) {
@@ -596,6 +600,17 @@ const Checkout = () => {
                             <span className="font-medium text-gray-600">Amount Paid</span>
                             <span className="font-bold text-gray-900">₹{(confirmedOrderAmount || grandTotal || 0).toFixed(2)}</span>
                         </div>
+                        {confirmedOrderItems.length > 0 && (
+                            <div className="border-t border-gray-200/50 pt-2.5 space-y-1.5">
+                                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Items Ordered ({confirmedOrderItems.length})</p>
+                                {confirmedOrderItems.map((it, idx) => (
+                                    <div key={idx} className="flex justify-between items-center text-xs">
+                                        <span className="font-semibold text-gray-700">{it.qty}× {it.name}</span>
+                                        <span className="font-bold text-gray-900">₹{(it.price * it.qty).toFixed(2)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                         <div className="flex justify-between items-center text-sm border-t border-gray-200/50 pt-2">
                             <span className="font-medium text-gray-600">Est. Prep Time</span>
                             <span className="font-bold text-orange-600">20-25 mins</span>
