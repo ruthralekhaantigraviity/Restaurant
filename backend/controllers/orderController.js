@@ -166,6 +166,13 @@ export const addOrderItems = async (req, res) => {
             longitude: Number(restCoords.longitude) || 80.2090
         };
 
+        const isDefaultRestFallback = !restCoords.latitude ||
+            (Math.abs(finalRestaurantLoc.latitude - 13.0475) < 0.005 && Math.abs(finalRestaurantLoc.longitude - 80.2090) < 0.005);
+        const restCityText = `${targetRestaurant?.city || ''} ${targetRestaurant?.address || ''}`.toLowerCase();
+        const shipCityText = `${shippingAddress?.city || ''} ${shippingAddress?.area || ''} ${shippingAddress?.address || ''}`.toLowerCase();
+        const shipTokens = shipCityText.split(/[\s,]+/).filter(t => t.length >= 4);
+        const isSameCityFallback = isDefaultRestFallback && shipTokens.some(tok => restCityText.includes(tok));
+
         // Enforce strict delivery radius validation & compute delivery fee for Delivery orders
         let serverDeliveryDistance = 0;
         let serverDeliveryCharge = 0;
@@ -185,7 +192,7 @@ export const addOrderItems = async (req, res) => {
                 Math.cos(finalRestaurantLoc.latitude * Math.PI / 180) * Math.cos(finalCustomerLoc.latitude * Math.PI / 180) *
                 Math.sin(dLon / 2) * Math.sin(dLon / 2);
             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            const calculatedDistanceKm = Number((R * c).toFixed(1));
+            const calculatedDistanceKm = isSameCityFallback ? 0 : Number((R * c).toFixed(1));
 
             if (calculatedDistanceKm > maxRadiusKm) {
                 return res.status(400).json({

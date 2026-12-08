@@ -47,7 +47,23 @@ const ProtectedDeliveryRoute = ({ children }) => {
 function App() {
   return (
     <>
-      <Toaster position="top-center" />
+      <Toaster
+        position="top-center"
+        containerStyle={{
+          top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
+          zIndex: 99999,
+        }}
+        toastOptions={{
+          duration: 3200,
+          style: {
+            maxWidth: '92vw',
+            borderRadius: '14px',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
+          },
+        }}
+      />
       <Routes>
         <Route path="/" element={<RootRoute />} />
         <Route path="/delivery/login" element={<DeliveryPartnerLogin />} />

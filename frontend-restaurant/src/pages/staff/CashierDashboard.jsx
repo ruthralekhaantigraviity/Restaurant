@@ -1713,26 +1713,27 @@ const CashierDashboard = () => {
 
                                 {/* Delivery Pickup OTP Verification (Cashier Only) */}
                                 {activeBill.orderType === 'Delivery' && activeBill.deliveryPartner && !activeBill.pickupOtpVerified && (
-                                    <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                        <div>
+                                    <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-col gap-3 w-full min-w-0">
+                                        <div className="min-w-0">
                                             <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-400">Delivery Handover Verification</span>
-                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                                                Cashier Pickup OTP: <span className="font-mono font-black text-base text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded-lg border border-indigo-200 ml-1 tracking-widest">{activeBill.pickupOtp || 'Pending'}</span>
+                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                <span>Cashier Pickup OTP:</span>
+                                                <span className="font-mono font-black text-base text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded-lg border border-indigo-200 tracking-widest">{activeBill.pickupOtp || 'Pending'}</span>
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2 w-full">
                                             <input
                                                 type="text"
                                                 maxLength={4}
                                                 value={verifyCode}
                                                 onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
                                                 placeholder="Enter 4-digit OTP"
-                                                className="w-32 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-center"
+                                                className="flex-1 min-w-[120px] px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-center"
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => handleVerifyPickupOtp(activeBill._id)}
-                                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer whitespace-nowrap"
+                                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer whitespace-nowrap shrink-0"
                                             >
                                                 Verify &amp; Hand Over
                                             </button>

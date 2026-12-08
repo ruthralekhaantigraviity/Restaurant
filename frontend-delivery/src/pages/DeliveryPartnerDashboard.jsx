@@ -835,7 +835,7 @@ const DeliveryPartnerDashboard = () => {
                                     </div>
                                     <div className="min-w-0">
                                         <span className="text-[9px] text-slate-500 font-black block uppercase tracking-wider">Pending</span>
-                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{earnings?.stats?.pendingEarnings || 0}</h3>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">₹{(earnings?.stats?.pendingEarnings || 0) + (Array.isArray(earnings?.withdrawals) ? earnings.withdrawals.filter(w => w.status === 'Pending').reduce((sum, w) => sum + Number(w.amount || 0), 0) : 0)}</h3>
                                     </div>
                                 </div>
                                 <div className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 p-3.5 sm:p-4 rounded-3xl flex items-center gap-2.5 shadow-xl text-left min-w-0">

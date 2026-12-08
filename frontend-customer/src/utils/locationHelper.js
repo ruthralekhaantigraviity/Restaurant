@@ -196,11 +196,21 @@ export const requestBrowserGpsLocation = async () => {
       }
 
       if (permStatus.location === 'granted' || permStatus.coarseLocation === 'granted') {
-        const nativePos = await Geolocation.getCurrentPosition({
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
-        });
+        let nativePos = null;
+        try {
+          nativePos = await Geolocation.getCurrentPosition({
+            enableHighAccuracy: true,
+            timeout: 12000,
+            maximumAge: 15000
+          });
+        } catch (highAccErr) {
+          console.warn('[locationHelper] High-accuracy native GPS failed, retrying coarse:', highAccErr);
+          nativePos = await Geolocation.getCurrentPosition({
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 60000
+          });
+        }
 
         if (nativePos?.coords) {
           const result = await reverseGeocodeCoords(nativePos.coords.latitude, nativePos.coords.longitude);

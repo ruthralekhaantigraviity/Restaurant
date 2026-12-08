@@ -7,7 +7,7 @@ import axios from 'axios';
 import { getItemImage } from '../../utils/imageHelper';
 import { getApiUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
-import { getSavedCoordinates, EVENT_LOCATION_UPDATED } from '../../utils/locationHelper';
+import { getSavedCoordinates, getSavedLocation, requestBrowserGpsLocation, EVENT_LOCATION_UPDATED } from '../../utils/locationHelper';
 
 const Checkout = () => {
     const { cartItems, cartTotal, clearCart } = useCart();
@@ -34,6 +34,7 @@ const Checkout = () => {
     const [appliedOffer, setAppliedOffer] = useState(null);
     const [isPlacingOrder, setIsPlacingOrder] = useState(false);
     const [orderPlaced, setOrderPlaced] = useState(false);
+    const [confirmedOrderAmount, setConfirmedOrderAmount] = useState(0);
     const [calculatedDeliveryFee, setCalculatedDeliveryFee] = useState(0);
     const [deliveryValidation, setDeliveryValidation] = useState({ isValid: true, error: '' });
 
@@ -211,8 +212,15 @@ const Checkout = () => {
         }
 
         const restCoords = settings.location || { latitude: 13.0475, longitude: 80.2090 };
+        const isDefaultRestFallback = !settings.location?.latitude ||
+            (Math.abs(Number(restCoords.latitude) - 13.0475) < 0.005 && Math.abs(Number(restCoords.longitude) - 80.2090) < 0.005);
+        const restCityText = `${selectedRestaurantObj?.city || ''} ${selectedRestaurantObj?.address || ''}`.toLowerCase();
+        const custCityText = `${city || ''} ${area || ''} ${address || ''} ${getSavedLocation() || ''}`.toLowerCase();
+        const cityTokens = custCityText.split(/[\s,]+/).filter(t => t.length >= 4);
+        const isSameCityWithMissingRestCoords = isDefaultRestFallback && cityTokens.some(tok => restCityText.includes(tok));
+
         const effectiveCoords = (customerCoords?.latitude != null && customerCoords?.longitude != null) ? customerCoords : restCoords;
-        
+
         // Calculate Haversine distance in KM between customer location and restaurant location
         const R = 6371; // Earth's radius in km
         const dLat = (effectiveCoords.latitude - restCoords.latitude) * Math.PI / 180;
@@ -222,7 +230,7 @@ const Checkout = () => {
             Math.cos(restCoords.latitude * Math.PI / 180) * Math.cos(effectiveCoords.latitude * Math.PI / 180) *
             Math.sin(dLon / 2) * Math.sin(dLon / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        const distKm = Number((R * c).toFixed(1));
+        const distKm = isSameCityWithMissingRestCoords ? 0 : Number((R * c).toFixed(1));
         setActualDistance(distKm);
 
         const maxRadius = settings.radius || 5;
@@ -506,6 +514,7 @@ const Checkout = () => {
                     }).catch(() => {});
                 }
                 toast.success('Paid via FoodNest Wallet & order confirmed!');
+                setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
                 setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
                 if (typeof clearCart === 'function') clearCart();
             } catch (error) {
@@ -523,6 +532,7 @@ const Checkout = () => {
             try {
                 const { data: createdOrder } = await api.post('/orders', orderPayload);
                 toast.success('Order placed with Cash on Delivery!');
+                setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
                 setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
                 if (typeof clearCart === 'function') clearCart();
             } catch (error) {
@@ -543,6 +553,7 @@ const Checkout = () => {
                 isPaid: false
             });
             toast.success('Order placed successfully!');
+            setConfirmedOrderAmount(Number((createdOrder?.totalPrice ?? grandTotal) || 0));
             setOrderPlaced(createdOrder._id || 'ORD' + Date.now());
             if (typeof clearCart === 'function') clearCart();
         } catch (error) {
@@ -583,7 +594,7 @@ const Checkout = () => {
                         </div>
                         <div className="flex justify-between items-center text-sm">
                             <span className="font-medium text-gray-600">Amount Paid</span>
-                            <span className="font-bold text-gray-900">₹{(grandTotal || 0).toFixed(2)}</span>
+                            <span className="font-bold text-gray-900">₹{(confirmedOrderAmount || grandTotal || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between items-center text-sm border-t border-gray-200/50 pt-2">
                             <span className="font-medium text-gray-600">Est. Prep Time</span>
@@ -680,9 +691,21 @@ const Checkout = () => {
                                     </div>
                                     <div>
                                         <h3 className="font-bold text-gray-900 text-lg">Home Delivery</h3>
-                                        <p className="text-sm text-gray-600 font-medium">Our self-managed restaurant delivery executive will deliver your order directly to your door.</p>
+                                        <p className="text-sm text-gray-600 font-medium">
+                                            Our self-managed restaurant delivery executive will deliver your order directly to your door.{' '}
+                                            <span className="font-bold text-orange-700">
+                                                Home Delivery is available only within a {selectedRestaurantObj?.deliverySettings?.radius || 5} km radius.
+                                            </span>
+                                        </p>
                                     </div>
                                 </div>
+
+                                {!deliveryValidation.isValid && deliveryValidation.error && (
+                                    <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-2xl flex items-center gap-2">
+                                        <AlertTriangle size={16} className="shrink-0 text-rose-600" />
+                                        <span>{deliveryValidation.error}</span>
+                                    </div>
+                                )}
 
                                 {selectedRestaurantObj && (
                                     <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-600 space-y-1.5">
@@ -717,19 +740,19 @@ const Checkout = () => {
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    if (!('geolocation' in navigator)) return;
-                                                    navigator.geolocation.getCurrentPosition(
-                                                        (pos) => {
-                                                            setCustomerCoords({
-                                                                latitude: Number(pos.coords.latitude.toFixed(6)),
-                                                                longitude: Number(pos.coords.longitude.toFixed(6))
-                                                            });
+                                                onClick={async () => {
+                                                    try {
+                                                        const res = await requestBrowserGpsLocation();
+                                                        if (res?.coordinates) {
+                                                            setCustomerCoords(res.coordinates);
+                                                            if (res.city) setCity(res.city);
+                                                            if (res.state) setStateName(res.state);
+                                                            if (res.fullAddress) setAddress(res.fullAddress);
                                                             toast.success('Delivery GPS updated!');
-                                                        },
-                                                        () => toast.error('Unable to read GPS location'),
-                                                        { enableHighAccuracy: true, timeout: 8000 }
-                                                    );
+                                                        }
+                                                    } catch (err) {
+                                                        toast.error(err?.message || 'Unable to read GPS location');
+                                                    }
                                                 }}
                                                 className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold cursor-pointer"
                                             >

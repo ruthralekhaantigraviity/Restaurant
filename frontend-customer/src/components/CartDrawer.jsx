@@ -119,6 +119,9 @@ const CartDrawer = () => {
                             <span className="text-gray-900 dark:text-white font-bold">₹{cartTotal.toFixed(2)}</span>
                         </div>
                         <p className="text-xs text-gray-400 dark:text-slate-500 text-center">Taxes and discounts calculated at checkout.</p>
+                        <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2 text-center">
+                            Home Delivery is available only within a 5 km radius of the restaurant.
+                        </p>
                         <button 
                             onClick={() => { setIsCartOpen(false); navigate('/checkout'); }}
                             className="w-full bg-orange-600 hover:bg-orange-700 text-white py-4 rounded-xl font-bold flex justify-center items-center gap-2 transition-all shadow-lg shadow-orange-600/20 active:scale-[0.98] cursor-pointer"

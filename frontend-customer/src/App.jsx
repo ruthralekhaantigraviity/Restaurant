@@ -86,7 +86,23 @@ function App() {
 
   return (
     <>
-      <Toaster position="top-right" />
+      <Toaster
+        position={isMobileApp() ? 'top-center' : 'top-right'}
+        containerStyle={{
+          top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
+          zIndex: 99999,
+        }}
+        toastOptions={{
+          duration: 3200,
+          style: {
+            maxWidth: '92vw',
+            borderRadius: '14px',
+            fontSize: '13px',
+            fontWeight: 600,
+            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
+          },
+        }}
+      />
       <ScrollToTop />
       <Routes>
         {/* Main Customer Layout with Navbar & Footer */}

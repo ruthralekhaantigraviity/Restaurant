@@ -9,6 +9,7 @@ import DishDetailModal from '../../components/DishDetailModal';
 import toast from 'react-hot-toast';
 
 import { useLocation } from 'react-router-dom';
+import { getSavedCoordinates, getSavedLocation, calculateDistanceKm, EVENT_LOCATION_UPDATED } from '../../utils/locationHelper';
 
 const Menu = () => {
     const { addToCart, wishlist, toggleWishlist } = useCart();
@@ -41,6 +42,9 @@ const Menu = () => {
     });
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [selectedDish, setSelectedDish] = useState(null);
+    const [restaurantsById, setRestaurantsById] = useState({});
+    const [userCoords, setUserCoords] = useState(() => getSavedCoordinates());
+    const [userLocationLabel, setUserLocationLabel] = useState(() => getSavedLocation());
     const [restaurantFilter, setRestaurantFilter] = useState(() => {
         try {
             return new URLSearchParams(window.location.search).get('restaurantId') || '';
@@ -64,6 +68,45 @@ const Menu = () => {
             else if (!location.search.includes('restaurantId=')) setRestaurantFilter('');
         } catch { }
     }, [location.search]);
+
+    // Track customer location & restaurant delivery radius settings upfront
+    useEffect(() => {
+        const syncLoc = (e) => {
+            setUserCoords(e?.detail?.coordinates || getSavedCoordinates());
+            setUserLocationLabel(e?.detail?.location || getSavedLocation());
+        };
+        window.addEventListener(EVENT_LOCATION_UPDATED, syncLoc);
+        const activeApiUrl = getApiUrl ? getApiUrl() : '/api';
+        axios.get(`${activeApiUrl}/restaurants`, { timeout: 6000 })
+            .then((res) => {
+                if (Array.isArray(res.data)) {
+                    const map = {};
+                    res.data.forEach((r) => { if (r?._id) map[String(r._id)] = r; });
+                    setRestaurantsById(map);
+                }
+            })
+            .catch(() => {});
+        return () => window.removeEventListener(EVENT_LOCATION_UPDATED, syncLoc);
+    }, []);
+
+    const getDishDeliveryStatus = (item) => {
+        const restId = String(item?.restaurantId?._id || item?.restaurantId || '');
+        const rest = restaurantsById[restId] || (typeof item?.restaurantId === 'object' ? item.restaurantId : null);
+        const maxRadius = Number(rest?.deliverySettings?.radius || 5);
+        const restLoc = rest?.deliverySettings?.location;
+        if (!userCoords?.latitude || !userCoords?.longitude || !restLoc?.latitude || !restLoc?.longitude) {
+            return { outOfRadius: false, distKm: null, maxRadius };
+        }
+        const isDefaultFallback = Math.abs(Number(restLoc.latitude) - 13.0475) < 0.005 && Math.abs(Number(restLoc.longitude) - 80.2090) < 0.005;
+        const restCityText = `${rest?.city || ''} ${rest?.address || ''}`.toLowerCase();
+        const custTokens = String(userLocationLabel || '').toLowerCase().split(/[\s,]+/).filter(t => t.length >= 4);
+        if (isDefaultFallback && custTokens.some(tok => restCityText.includes(tok))) {
+            return { outOfRadius: false, distKm: 0, maxRadius };
+        }
+        const dist = calculateDistanceKm(userCoords.latitude, userCoords.longitude, restLoc.latitude, restLoc.longitude);
+        const distKm = dist != null ? Number(dist.toFixed(1)) : null;
+        return { outOfRadius: distKm != null && distKm > maxRadius, distKm, maxRadius };
+    };
 
     // Dynamic categories purely extracted from live database menu items
     const categories = useMemo(() => {
@@ -475,8 +518,13 @@ const Menu = () => {
                 isOpen={Boolean(selectedDish)}
                 onClose={() => setSelectedDish(null)}
                 onAddToCart={(d, qty) => {
+                    const status = getDishDeliveryStatus(d);
                     addToCart(d, qty);
-                    toast.success(`Added ${qty > 1 ? `${qty}x ` : ''}${d.name} to cart!`);
+                    if (status.outOfRadius) {
+                        toast(`Added ${d.name}. Note: ${status.distKm} km away (outside ${status.maxRadius} km Home Delivery radius — Self-Pickup available).`, { icon: '⚠️' });
+                    } else {
+                        toast.success(`Added ${qty > 1 ? `${qty}x ` : ''}${d.name} to cart!`);
+                    }
                 }}
                 isWishlisted={Boolean(selectedDish && wishlist?.some(w => (w._id || w.id) === (selectedDish._id || selectedDish.id)))}
                 onToggleWishlist={(d) => {
