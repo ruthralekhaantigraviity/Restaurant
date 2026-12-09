@@ -177,7 +177,8 @@ export const addOrderItems = async (req, res) => {
         let serverDeliveryDistance = 0;
         let serverDeliveryCharge = 0;
         if (orderType === 'Delivery') {
-            if (restDeliverySettings.enabled === false) {
+            const isKitchenDeliveryEnabled = targetRestaurant?.restaurantConfig?.orderKitchen?.homeDelivery === true;
+            if (restDeliverySettings.enabled === false && !isKitchenDeliveryEnabled) {
                 return res.status(400).json({ message: 'Delivery is currently disabled by this restaurant.' });
             }
 
