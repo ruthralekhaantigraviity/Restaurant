@@ -35,7 +35,10 @@ const getUserRestaurantId = async (user, queryOrBody = {}) => {
 // @access  Private
 export const getStaff = async (req, res) => {
     try {
-        const restaurantId = await getUserRestaurantId(req.user);
+        const restaurantId = await getUserRestaurantId(req.user, req.query);
+        if (!restaurantId) {
+            return res.json([]);
+        }
         const restaurant = await Restaurant.findById(restaurantId).select('-logo -bannerImage -showcaseImages').lean();
         const hasEnterprise = restaurant?.subscription?.plan === 'Enterprise';
 

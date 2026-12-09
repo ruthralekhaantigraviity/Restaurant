@@ -9,7 +9,12 @@ export const getUsers = async (req, res) => {
     try {
         let query = {};
         if (req.user.role !== 'SuperAdmin' && req.user.role !== 'SupportAgent') {
+            if (!req.user.restaurantId) {
+                return res.json([]);
+            }
             query.restaurantId = req.user.restaurantId;
+        } else if (req.query.restaurantId) {
+            query.restaurantId = req.query.restaurantId;
         }
 
         const users = await User.find(query)

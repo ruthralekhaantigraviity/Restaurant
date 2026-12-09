@@ -32,6 +32,18 @@ html.dark {
   color: #f8fafc !important;
 }
 
+/* Global dark-mode contrast safety net across all restaurant dashboards */
+html.dark .dark\:bg-white,
+html.dark button.dark\:bg-white,
+html.dark .bg-white:not([class*="dark:bg-"]) {
+  color: #0f172a !important;
+}
+
+html.dark .dark\:bg-white *,
+html.dark .bg-white:not([class*="dark:bg-"]) * {
+  color: inherit;
+}
+
 body {
   margin: 0;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
