@@ -1753,7 +1753,7 @@ return (
                                                                                                             <p className="text-[10px] text-gray-400 mt-1">{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</p>
                                                                                                         </div>
                                                                                                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                                                                                                            <span className="font-extrabold text-gray-950 text-sm">₹{order.totalPrice ? order.totalPrice.toFixed(2) : '0.00'}</span>
+                                                                                                            <span className="font-extrabold text-gray-950 dark:text-white text-sm">₹{order.totalPrice ? order.totalPrice.toFixed(2) : '0.00'}</span>
 
                                                                                                             {/* Tracking button */}
                                                                                                             {(order.status !== 'Delivered' && order.deliveryStatus !== 'Delivered' && order.status !== 'Completed' && order.status !== 'Cancelled') && (
@@ -1776,13 +1776,13 @@ return (
 
                                                                                                     {/* Delivery OTP Badge for Active Home Deliveries */}
                                                                                                     {order.orderType === 'Delivery' && order.status !== 'Delivered' && order.status !== 'Completed' && order.status !== 'Cancelled' && (
-                                                                                                        <div className="px-2.5 py-2 bg-amber-50/80 border border-amber-200 rounded-xl flex items-center justify-between text-[11px]">
+                                                                                                        <div className="px-2.5 py-2 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-center justify-between text-[11px]">
                                                                                                             <div className="flex items-center gap-2">
-                                                                                                                <ShieldAlert size={14} className="text-amber-600 shrink-0" />
-                                                                                                                <span className="font-extrabold text-amber-900">Delivery OTP</span>
+                                                                                                                <ShieldAlert size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                                                                                                <span className="font-extrabold text-amber-900 dark:text-amber-200">Delivery OTP</span>
                                                                                                             </div>
                                                                                                             {order.deliveryOtp && (
-                                                                                                                <span className="font-mono font-black text-sm text-amber-950 bg-white px-2.5 py-0.5 rounded-lg border border-amber-300 shadow-sm tracking-[0.2em]">
+                                                                                                                <span className="font-mono font-black text-sm text-amber-950 dark:text-amber-200 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded-lg border border-amber-300 dark:border-amber-700 shadow-sm tracking-[0.2em]">
                                                                                                                     {order.deliveryOtp}
                                                                                                                 </span>
                                                                                                             )}

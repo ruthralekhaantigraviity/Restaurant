@@ -13,12 +13,12 @@ const CartDrawer = () => {
         <>
             {/* Overlay */}
             <div 
-                className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 transition-opacity"
+                className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] transition-opacity"
                 onClick={() => setIsCartOpen(false)}
             />
             
             {/* Drawer */}
-            <div className="fixed right-0 top-0 bottom-0 w-full md:w-[400px] bg-white dark:bg-slate-900 z-50 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 transition-colors duration-200">
+            <div className="fixed right-0 top-0 bottom-0 w-full md:w-[400px] bg-white dark:bg-slate-900 z-[60] pt-[env(safe-area-inset-top,0px)] shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 transition-colors duration-200">
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-slate-800">
                     <div className="flex items-center gap-3">

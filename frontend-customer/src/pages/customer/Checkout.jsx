@@ -467,7 +467,9 @@ const Checkout = () => {
             latitude: customerCoords?.latitude ?? null,
             longitude: customerCoords?.longitude ?? null
         } : undefined,
-        customerLocation: orderType === 'Delivery' ? customerCoords : undefined,
+        customerLocation: orderType === 'Delivery'
+            ? (customerCoords || selectedRestaurantObj?.deliverySettings?.location || publicConfig?.deliverySettings?.location || undefined)
+            : undefined,
         deliveryDistance: orderType === 'Delivery' ? actualDistance : undefined,
         deliveryCharge: orderType === 'Delivery' ? calculatedDeliveryFee : undefined,
         deliveryStatus: 'None',

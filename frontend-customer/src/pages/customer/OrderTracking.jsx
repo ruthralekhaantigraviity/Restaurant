@@ -747,15 +747,15 @@ const OrderTracking = () => {
                                     ✓ Paid & Settled
                                 </span>
                             ) : isCod ? (
-                                <span className="text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-700">
+                                <span className="text-[11px] sm:text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-700 whitespace-nowrap shrink-0">
                                     💵 Cash on Delivery (₹{(order.totalPrice || 0).toFixed(2)} Due)
                                 </span>
                             ) : isCounter || isSelfPickup ? (
-                                <span className="text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-700">
+                                <span className="text-[11px] sm:text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-700 whitespace-nowrap shrink-0">
                                     💳 Pay at Counter (₹{(order.totalPrice || 0).toFixed(2)} Due)
                                 </span>
                             ) : (
-                                <span className="text-xs font-black text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-800">
+                                <span className="text-[11px] sm:text-xs font-black text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-800 whitespace-nowrap shrink-0">
                                     Payment Due: ₹{(order.totalPrice || 0).toFixed(2)}
                                 </span>
                             )}
@@ -908,7 +908,7 @@ const OrderTracking = () => {
                 )}
 
                 {/* Bottom Actions */}
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 mt-6 pt-1">
                     <Link
                         to="/profile"
                         className="flex-1 py-3.5 px-4 bg-gray-900 hover:bg-black text-white font-bold rounded-2xl transition-all text-center text-xs sm:text-sm shadow-sm"
